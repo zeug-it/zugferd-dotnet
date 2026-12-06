@@ -448,6 +448,13 @@ namespace ZUGFeRD
         /// </summary>        
         public List<ServiceCharge> ServiceCharges { get; internal set; } = new List<ServiceCharge>();
 
+
+        /// <summary>
+        /// Gross third-party claims (BG-34), supported by the Extended profile.
+        /// Adding adjustments does not recalculate invoice totals.
+        /// </summary>
+        public List<FinancialAdjustment> FinancialAdjustments { get; internal set; } = new List<FinancialAdjustment>();
+
         /// <summary>
         /// Detailed information on discounts and charges.        
         ///

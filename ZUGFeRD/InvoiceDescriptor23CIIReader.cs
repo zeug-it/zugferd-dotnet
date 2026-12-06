@@ -421,6 +421,15 @@ namespace ZUGFeRD
                 }
             }
 
+            foreach (XmlNode node in doc.SelectNodes("/rsm:CrossIndustryInvoice/rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeSettlement/ram:SpecifiedFinancialAdjustment", nsmgr))
+            {
+                retval.FinancialAdjustments.Add(new FinancialAdjustment
+                {
+                    Reason = XmlUtils.NodeAsString(node, "./ram:Reason", nsmgr),
+                    ActualAmount = XmlUtils.NodeAsDecimal(node, "./ram:ActualAmount", nsmgr, 0m).Value
+                });
+            }
+
             retval.OrderDate = DataTypeReader.ReadFormattedIssueDateTime(doc.DocumentElement, "//ram:ApplicableHeaderTradeAgreement/ram:BuyerOrderReferencedDocument/ram:FormattedIssueDateTime", nsmgr);
             retval.OrderNo = XmlUtils.NodeAsString(doc.DocumentElement, "//ram:ApplicableHeaderTradeAgreement/ram:BuyerOrderReferencedDocument/ram:IssuerAssignedID", nsmgr);
 
@@ -510,6 +519,7 @@ namespace ZUGFeRD
                 BrandName = XmlUtils.NodeAsString(tradeLineItem, ".//ram:SpecifiedTradeProduct/ram:BrandName", nsmgr),
                 ModelName = XmlUtils.NodeAsString(tradeLineItem, ".//ram:SpecifiedTradeProduct/ram:ModelName", nsmgr),
                 BilledQuantity = XmlUtils.NodeAsDecimal(tradeLineItem, ".//ram:BilledQuantity", nsmgr, 0).Value,
+                Manufacturer = _ReadCiiParty(tradeLineItem, "./ram:SpecifiedTradeProduct/ram:ManufacturerTradeParty", nsmgr),
                 ShipTo = _ReadCiiParty(tradeLineItem, ".//ram:SpecifiedLineTradeDelivery/ram:ShipToTradeParty", nsmgr),
                 UltimateShipTo = _ReadCiiParty(tradeLineItem, ".//ram:SpecifiedLineTradeDelivery/ram:UltimateShipToTradeParty", nsmgr),
                 ChargeFreeQuantity = XmlUtils.NodeAsDecimal(tradeLineItem, ".//ram:ChargeFreeQuantity", nsmgr),

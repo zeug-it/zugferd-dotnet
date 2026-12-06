@@ -1905,7 +1905,8 @@ namespace ZUGFeRD.Test
             line.AddTradeAllowance(CurrencyCodes.EUR, 9.9m, 0.2m, "a2", AllowanceReasonCodes.Discount);
             desc.Payer = new Party { Name = "Payer", Country = CountryCodes.DE };
             desc.AddLogisticsServiceCharge(10m, "Fracht", TaxTypes.VAT, TaxCategoryCodes.S, 19m);
-            desc.AddDebitorFinancialAccount("DE02120300000000202051", "BYLADEM1001", id: "PROP1");
+            // Keep this historical 2.3 schema test free of the debtor BIC added in 2.5.2 Extended.
+            desc.AddDebitorFinancialAccount("DE02120300000000202051", profile == Profile.Extended ? null : "BYLADEM1001", id: "PROP1");
             desc.AddTradePaymentTerms("Second term", new DateTime(2018, 4, 4));
             desc.AddReceivableSpecifiedTradeAccountingAccount("A1");
             desc.AddReceivableSpecifiedTradeAccountingAccount("A2");

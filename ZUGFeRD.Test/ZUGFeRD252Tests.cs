@@ -86,5 +86,90 @@ namespace ZUGFeRD.Test
             Assert.AreEqual("", item.ApplicableProductCharacteristics[0].Value);
             Assert.AreEqual("value", item.ApplicableProductCharacteristics[1].Value);
         }
+        [TestMethod]
+        [DataRow(Profile.Minimum, "0", "MINIMUM")]
+        [DataRow(Profile.BasicWL, "1", "BASICWL")]
+        [DataRow(Profile.Basic, "2", "BASIC")]
+        [DataRow(Profile.Comfort, "3", "EN16931")]
+        [DataRow(Profile.XRechnung, "3", "EN16931")]
+        [DataRow(Profile.Extended, "4", "EXTENDED")]
+        public void WriteOrdinaryInvoiceAgainst252Schema(Profile profile, string number, string schema)
+        {
+            InvoiceDescriptor invoice = new InvoiceProvider().CreateInvoice();
+            using MemoryStream stream = new MemoryStream();
+            invoice.Save(stream, ZUGFeRDVersion.Version23, profile);
+            stream.Position = 0;
+            XmlDocument document = new XmlDocument();
+            document.Load(stream);
+            Assert.IsEmpty(_ValidateAgainstSchema(document, Path.Combine(PackagePath, "Schema", number + "_Factur-X_1.09.2_" + schema, "Factur-X_1.09.2_" + schema + ".xsd")));
+            Assert.HasCount(0, document.GetElementsByTagName("SpecifiedFinancialAdjustment", Ram));
+            Assert.HasCount(0, document.GetElementsByTagName("ManufacturerTradeParty", Ram));
+            Assert.HasCount(0, document.GetElementsByTagName("PayerSpecifiedDebtorFinancialInstitution", Ram));
+        }
+
+        [TestMethod]
+        [DataRow(Profile.Minimum, false)]
+        [DataRow(Profile.BasicWL, false)]
+        [DataRow(Profile.Basic, false)]
+        [DataRow(Profile.Comfort, false)]
+        [DataRow(Profile.XRechnung, false)]
+        [DataRow(Profile.Extended, false)]
+        [DataRow(Profile.Extended, true)]
+        public void WriteNewExtendedFieldsAndRoundTrip(Profile profile, bool manufacturerAddress)
+        {
+            InvoiceDescriptor invoice = new InvoiceProvider().CreateInvoice();
+            invoice.FinancialAdjustments.Add(new FinancialAdjustment { Reason = "Third-party claim", ActualAmount = 12.34m });
+            invoice.FinancialAdjustments.Add(new FinancialAdjustment { Reason = "Correction", ActualAmount = -2m });
+            invoice.FinancialAdjustments.Add(new FinancialAdjustment { Reason = "Zero", ActualAmount = 0m });
+            invoice.TradeLineItems[0].Manufacturer = new Party { Name = "Manufacturer", ID = new GlobalID { ID = "M1" }, SpecifiedLegalOrganization = new LegalOrganization { TradingBusinessName = "Maker" } };
+            if (manufacturerAddress)
+            {
+                invoice.TradeLineItems[0].Manufacturer.Country = CountryCodes.DE;
+                invoice.TradeLineItems[0].Manufacturer.Street = "Factory road";
+            }
+            invoice.AddDebitorFinancialAccount("DE02120300000000202051", "BYLADEM1001", id: "not-permitted");
+            invoice.DebitorBankAccounts.Last().Name = "Account holder";
+            decimal? total = invoice.GrandTotalAmount;
+            using MemoryStream stream = new MemoryStream();
+            invoice.Save(stream, ZUGFeRDVersion.Version23, profile);
+            stream.Position = 0;
+            XmlDocument document = new XmlDocument();
+            document.Load(stream);
+            XmlNamespaceManager ns = new XmlNamespaceManager(document.NameTable);
+            ns.AddNamespace("ram", Ram);
+            bool extended = profile == Profile.Extended;
+            Assert.AreEqual(extended ? 3 : 0, document.SelectNodes("//ram:SpecifiedFinancialAdjustment", ns)!.Count);
+            Assert.AreEqual(extended ? 1 : 0, document.SelectNodes("//ram:ManufacturerTradeParty", ns)!.Count);
+            Assert.AreEqual(extended ? 1 : 0, document.SelectNodes("//ram:PayerSpecifiedDebtorFinancialInstitution/ram:BICID", ns)!.Count);
+            Assert.AreEqual(extended ? 1 : 0, document.SelectNodes("//ram:PayerPartyDebtorFinancialAccount/ram:AccountName", ns)!.Count);
+            Assert.IsNull(document.SelectSingleNode("//ram:PayerPartyDebtorFinancialAccount/ram:ProprietaryID", ns));
+            if (extended)
+            {
+                List<string> errors = _ValidateAgainstSchema(document, Path.Combine(PackagePath, "Schema", "4_Factur-X_1.09.2_EXTENDED", "Factur-X_1.09.2_EXTENDED.xsd"));
+                Assert.IsEmpty(errors, string.Join(Environment.NewLine, errors));
+                Assert.AreEqual("SpecifiedTradeSettlementHeaderMonetarySummation", document.SelectSingleNode("//ram:SpecifiedFinancialAdjustment[1]", ns)!.PreviousSibling!.LocalName);
+                Assert.AreEqual("12.34", document.SelectSingleNode("//ram:SpecifiedFinancialAdjustment[1]/ram:ActualAmount", ns)!.InnerText);
+                Assert.AreEqual("Third-party claim", document.SelectSingleNode("//ram:SpecifiedFinancialAdjustment[1]/ram:Reason", ns)!.InnerText);
+                Assert.AreEqual("BYLADEM1001", document.SelectSingleNode("//ram:PayerSpecifiedDebtorFinancialInstitution/ram:BICID", ns)!.InnerText);
+                Assert.AreEqual("Account holder", document.SelectSingleNode("//ram:PayerPartyDebtorFinancialAccount/ram:AccountName", ns)!.InnerText);
+            }
+            stream.Position = 0;
+            InvoiceDescriptor loaded = InvoiceDescriptor.Load(stream);
+            Assert.AreEqual(total, invoice.GrandTotalAmount);
+            Assert.AreEqual(total, loaded.GrandTotalAmount);
+            Assert.AreEqual(extended ? 3 : 0, loaded.FinancialAdjustments.Count);
+            if (extended)
+            {
+                CollectionAssert.AreEqual(new[] { 12.34m, -2m, 0m }, loaded.FinancialAdjustments.Select(adjustment => adjustment.ActualAmount).ToArray());
+                Assert.AreEqual("Third-party claim", loaded.FinancialAdjustments[0].Reason);
+                Assert.AreEqual("Manufacturer", loaded.TradeLineItems[0].Manufacturer.Name);
+                Assert.AreEqual("M1", loaded.TradeLineItems[0].Manufacturer.ID.ID);
+                Assert.AreEqual("Maker", loaded.TradeLineItems[0].Manufacturer.SpecifiedLegalOrganization.TradingBusinessName);
+                Assert.AreEqual(manufacturerAddress ? "Factory road" : "", loaded.TradeLineItems[0].Manufacturer.Street);
+                Assert.IsNull(loaded.TradeLineItems[1].Manufacturer);
+                Assert.AreEqual("BYLADEM1001", loaded.DebitorBankAccounts.Last().BIC);
+                Assert.AreEqual("Account holder", loaded.DebitorBankAccounts.Last().Name);
+            }
+        }
     }
 }
