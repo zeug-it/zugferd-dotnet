@@ -5,3 +5,5 @@
 - Read regression tests cover all 61 bundled invoice XMLs, including XRECHNUNG and parent-line identifiers; optional EXTENDED line totals, tax codes and product characteristics already read safely.
 - EXTENDED CII output and readback now support header financial adjustments (`FinancialAdjustments`), product manufacturers (`TradeLineItem.Manufacturer`), and debtor account name/BIC using existing bank-account fields. Adjustments preserve caller-supplied invoice totals.
 - Writer tests validate ordinary output for all six supported invoice profiles against the bundled 2.5.2 schemas and verify new fields stay in EXTENDED. Existing output without the new fields retains older-schema coverage.
+
+Validation scope: these tests establish sample readability and XSD compatibility. `InvoiceValidator` checks monetary totals; it does not execute the bundled 2.5.2 Schematron or establish full business-rule compliance (issues #31/#32). The package's EN16931 Schematron retains mixed BR/FX/CII/PEPPOL rule identifiers; BR-Z-08 now includes its lower tolerance boundary (`<=`). No unrelated validator behavior was changed.
