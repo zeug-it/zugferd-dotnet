@@ -17,6 +17,7 @@
  * under the License.
  */
 using System.Globalization;
+using System.Reflection;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -195,14 +196,146 @@ namespace ZUGFeRD.Test
             Assert.AreEqual(InvoiceType.Invoice, _LoadCii(exchangedDocument: "<ram:ID>INV-1</ram:ID><ram:TypeCode> 380 </ram:TypeCode>").Type);
             foreach (string unknownType in new[] { "2", "999" })
             {
-                InvoiceType type = _LoadCii(exchangedDocument: "<ram:ID>INV-1</ram:ID><ram:TypeCode>" + unknownType + "</ram:TypeCode>").Type;
-                Assert.IsTrue(Enum.IsDefined(type), unknownType);
-                Assert.AreNotEqual(InvoiceType.CreditNoteRelatedToGoodsOrServices, type, unknownType);
+                InvoiceType? type = _LoadCii(exchangedDocument: "<ram:ID>INV-1</ram:ID><ram:TypeCode>" + unknownType + "</ram:TypeCode>").Type;
+                Assert.IsNull(type, unknownType);
             }
 
             InvoiceDescriptor desc = _LoadCii("<ram:SpecifiedTradeAllowanceCharge><ram:ChargeIndicator><udt:Indicator>true</udt:Indicator></ram:ChargeIndicator>" +
                 "<ram:ActualAmount>5.00</ram:ActualAmount><ram:ReasonCode> FC </ram:ReasonCode></ram:SpecifiedTradeAllowanceCharge>");
             Assert.AreEqual(ChargeReasonCodes.FreightService, desc.GetTradeCharges().Single().ReasonCode);
+        }
+
+
+        [TestMethod]
+        [DataRow("ZUGFeRD-invoice-1.0.xml")]
+        [DataRow(@"zugferd20\zugferd_2p0_EXTENDED_Warenrechnung.xml")]
+        [DataRow(@"zugferd22\zugferd_2p2_EXTENDED_Fremdwaehrung-factur-x.xml")]
+        [DataRow(@"xRechnung\01.01a-INVOICE_ubl.xml")]
+        public void MissingAndUnknownMandatoryCodesStayNull(string fixture)
+        {
+            string xml = _ReadDemo(fixture);
+            foreach (string? value in new[] { null, "", "999", "2", "garbage" })
+            {
+                string changed = Regex.Replace(xml, @"(<(?:\w+:)?(?:InvoiceTypeCode|CreditNoteTypeCode|TypeCode)>)[^<]*(</(?:\w+:)?(?:InvoiceTypeCode|CreditNoteTypeCode|TypeCode)>)", value == null ? "" : "${1}" + value + "${2}", RegexOptions.None, TimeSpan.FromSeconds(1));
+                changed = Regex.Replace(changed, @"(<(?:\w+:)?(?:InvoiceCurrencyCode|DocumentCurrencyCode)>)[^<]*(</(?:\w+:)?(?:InvoiceCurrencyCode|DocumentCurrencyCode)>)", value == null ? "" : "${1}" + value + "${2}", RegexOptions.None, TimeSpan.FromSeconds(1));
+                InvoiceDescriptor desc = _LoadFromString(changed);
+                Assert.IsNull(desc.Type, fixture + " type " + value);
+                Assert.IsNull(desc.Currency, fixture + " currency " + value);
+            }
+        }
+
+
+        [TestMethod]
+        [DataRow(ZUGFeRDVersion.Version1, ZUGFeRDFormats.CII)]
+        [DataRow(ZUGFeRDVersion.Version20, ZUGFeRDFormats.CII)]
+        [DataRow(ZUGFeRDVersion.Version23, ZUGFeRDFormats.CII)]
+        [DataRow(ZUGFeRDVersion.Version23, ZUGFeRDFormats.UBL)]
+        public void MissingMandatoryCodesFailValidationAndLeaveSaveDestinationsUnchanged(ZUGFeRDVersion version, ZUGFeRDFormats format)
+        {
+            foreach (string field in new[] { "BT-3", "BT-5" })
+            foreach (bool undefined in new[] { false, true })
+            {
+                InvoiceDescriptor desc = InvoiceDescriptor.CreateInvoice("INV-1", new DateTime(2026, 1, 1), CurrencyCodes.EUR);
+                desc.GrandTotalAmount = 0m;
+                if (field == "BT-3") desc.Type = undefined ? (InvoiceType)999 : null;
+                else desc.Currency = undefined ? (CurrencyCodes)999 : null;
+                ValidationResult result = InvoiceValidator.Validate(desc, version);
+                Assert.IsFalse(result.IsValid);
+                Assert.IsTrue(result.Messages.Any(m => m.Contains(field, StringComparison.Ordinal)));
+                object writer = typeof(InvoiceDescriptor).GetMethod("_SelectInvoiceDescriptorWriter", BindingFlags.NonPublic | BindingFlags.Static)!.Invoke(null, new object[] { version })!;
+                Assert.AreEqual(false, writer.GetType().GetMethod("Validate", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(writer, new object[] { desc, false }));
+                using MemoryStream stream = new MemoryStream();
+                stream.WriteByte(42);
+                Assert.ThrowsExactly<MissingDataException>(() => desc.Save(stream, version, Profile.Comfort, format));
+                CollectionAssert.AreEqual(new byte[] { 42 }, stream.ToArray());
+                Assert.AreEqual(1L, stream.Position);
+                string path = Path.GetTempFileName();
+                try
+                {
+                    File.WriteAllText(path, "original");
+                    Assert.ThrowsExactly<MissingDataException>(() => desc.Save(path, version, Profile.Comfort, format));
+                    Assert.AreEqual("original", File.ReadAllText(path));
+                }
+                finally { File.Delete(path); }
+            }
+        }
+
+
+        [TestMethod]
+        [DataRow("EUR", "CHF", false)]
+        [DataRow("ZZZ", "CHF", false)]
+        [DataRow("", "AED", false)]
+        [DataRow("EUR", "CHF", true)]
+        [DataRow("ZZZ", "CHF", true)]
+        [DataRow("", "AED", true)]
+        public void CiiAccountingTaxAmountIsNeverUsedAsInvoiceTaxAmount(string documentCurrency, string accountingCurrency, bool version20)
+        {
+            string xml = _MinimalCii("<ram:ID>INV-1</ram:ID><ram:TypeCode>380</ram:TypeCode>",
+                "<ram:ApplicableHeaderTradeSettlement><ram:InvoiceCurrencyCode>" + documentCurrency + "</ram:InvoiceCurrencyCode>" +
+                "<ram:TaxCurrencyCode>" + accountingCurrency + "</ram:TaxCurrencyCode><ram:SpecifiedTradeSettlementHeaderMonetarySummation>" +
+                "<ram:TaxTotalAmount currencyID=\"" + accountingCurrency + "\">62.50</ram:TaxTotalAmount>" +
+                "</ram:SpecifiedTradeSettlementHeaderMonetarySummation></ram:ApplicableHeaderTradeSettlement>");
+            if (version20) xml = xml.Replace("urn:cen.eu:en16931:2017", "urn:FacturX.de:2p0:basicwl", StringComparison.Ordinal);
+            InvoiceDescriptor desc = _LoadFromString(xml);
+            Assert.IsNull(desc.TaxTotalAmount);
+            Assert.AreEqual(62.50m, desc.TaxTotalAmountInAccountingCurrency);
+        }
+
+
+        [TestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
+        public void CiiTaxAmountsWithWhitespaceCurrencyIdsKeepTheirAttribution(bool version20)
+        {
+            string xml = _MinimalCii("<ram:ID>INV-1</ram:ID><ram:TypeCode>380</ram:TypeCode>",
+                "<ram:ApplicableHeaderTradeSettlement><ram:InvoiceCurrencyCode>EUR</ram:InvoiceCurrencyCode>" +
+                "<ram:TaxCurrencyCode>CHF</ram:TaxCurrencyCode><ram:SpecifiedTradeSettlementHeaderMonetarySummation>" +
+                "<ram:TaxTotalAmount currencyID=\" CHF \">62.50</ram:TaxTotalAmount><ram:TaxTotalAmount currencyID=\" EUR \">19.00</ram:TaxTotalAmount>" +
+                "</ram:SpecifiedTradeSettlementHeaderMonetarySummation></ram:ApplicableHeaderTradeSettlement>");
+            if (version20) xml = xml.Replace("urn:cen.eu:en16931:2017", "urn:FacturX.de:2p0:basicwl", StringComparison.Ordinal);
+            InvoiceDescriptor desc = _LoadFromString(xml);
+            Assert.AreEqual(19m, desc.TaxTotalAmount);
+            Assert.AreEqual(62.50m, desc.TaxTotalAmountInAccountingCurrency);
+        }
+
+
+        [TestMethod]
+        [DataRow(ZUGFeRDVersion.Version1, ZUGFeRDFormats.CII)]
+        [DataRow(ZUGFeRDVersion.Version20, ZUGFeRDFormats.CII)]
+        [DataRow(ZUGFeRDVersion.Version23, ZUGFeRDFormats.CII)]
+        [DataRow(ZUGFeRDVersion.Version23, ZUGFeRDFormats.UBL)]
+        public void UnknownInvoiceCurrencyPropagatesToInheritedAllowanceCurrencies(ZUGFeRDVersion version, ZUGFeRDFormats format)
+        {
+            InvoiceDescriptor desc = new InvoiceProvider().CreateInvoice();
+            desc.AddTradeAllowance(100m, CurrencyCodes.EUR, 5m, "Discount", TaxTypes.VAT, TaxCategoryCodes.S, 19m);
+            desc.TradeLineItems.First().AddTradeAllowance(CurrencyCodes.EUR, 100m, 5m, "Discount");
+            desc.TradeLineItems.First().AddSpecifiedTradeAllowance(CurrencyCodes.EUR, 100m, 5m, "Discount");
+            using MemoryStream stream = new MemoryStream();
+            desc.Save(stream, version, format == ZUGFeRDFormats.UBL ? Profile.XRechnung : Profile.Extended, format);
+            string xml = Encoding.UTF8.GetString(stream.ToArray());
+            xml = Regex.Replace(xml, @"(<(?:\w+:)?(?:InvoiceCurrencyCode|DocumentCurrencyCode)>)[^<]*(</(?:\w+:)?(?:InvoiceCurrencyCode|DocumentCurrencyCode)>)", "${1}ZZZ${2}", RegexOptions.None, TimeSpan.FromSeconds(1));
+            xml = Regex.Replace(xml, " currencyID=\"[^\"]*\"", "", RegexOptions.None, TimeSpan.FromSeconds(1));
+            InvoiceDescriptor loaded = _LoadFromString(xml);
+            Assert.IsNull(loaded.Currency);
+            Assert.IsNotEmpty(loaded.GetTradeAllowances());
+            Assert.IsTrue(loaded.GetTradeAllowances().All(a => a.Currency == null));
+            List<TradeAllowance> lineAllowances = loaded.TradeLineItems.SelectMany(l => l.GetTradeAllowances().Concat(l.GetSpecifiedTradeAllowances())).ToList();
+            Assert.IsNotEmpty(lineAllowances);
+            Assert.IsTrue(lineAllowances.All(a => a.Currency == null));
+        }
+
+
+        [TestMethod]
+        public void UblAccountingTaxAmountWithSubtotalIsNotUsedAsInvoiceTaxAmount()
+        {
+            InvoiceDescriptor desc = _LoadFromString("<Invoice xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:Invoice-2\" " +
+                "xmlns:cac=\"urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2\" " +
+                "xmlns:cbc=\"urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2\">" +
+                "<cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode><cbc:DocumentCurrencyCode>ZZZ</cbc:DocumentCurrencyCode><cbc:TaxCurrencyCode>AED</cbc:TaxCurrencyCode>" +
+                "<cac:TaxTotal><cbc:TaxAmount currencyID=\" AED \">62.50</cbc:TaxAmount><cac:TaxSubtotal/></cac:TaxTotal></Invoice>");
+            Assert.IsNull(desc.Currency);
+            Assert.IsNull(desc.TaxTotalAmount);
+            Assert.AreEqual(62.50m, desc.TaxTotalAmountInAccountingCurrency);
         }
 
 

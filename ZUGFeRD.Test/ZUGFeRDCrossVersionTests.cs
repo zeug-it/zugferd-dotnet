@@ -1604,6 +1604,7 @@ namespace ZUGFeRD.Test
         public void TestAvoidEmptyElementsWithMinimalInvoice(ZUGFeRDVersion version, ZUGFeRDFormats format, Profile profile)
         {
             InvoiceDescriptor desc = new InvoiceDescriptor();
+            desc.Currency = CurrencyCodes.EUR; // BT-5 is mandatory
             desc.Name = "Test";
             desc.InvoiceNo = "R0001";
             desc.GrandTotalAmount = 0m; // BT-112 is mandatory

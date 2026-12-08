@@ -49,6 +49,15 @@ namespace ZUGFeRD
             }
         } // !ValidateAndPrint()
 
+        internal static IEnumerable<string> _MandatoryCodeErrors(InvoiceDescriptor descriptor)
+        {
+            if (!descriptor.Type.HasValue || !Enum.IsDefined(typeof(InvoiceType), descriptor.Type.Value))
+                yield return "BT-3: Invoice type is missing or unknown.";
+            if (!descriptor.Currency.HasValue || !Enum.IsDefined(typeof(CurrencyCodes), descriptor.Currency.Value))
+                yield return "BT-5: Invoice currency is missing or unknown.";
+        }
+
+
         public static ValidationResult Validate(InvoiceDescriptor descriptor, ZUGFeRDVersion version)
         {
             ValidationResult retval = new ValidationResult()
@@ -61,6 +70,12 @@ namespace ZUGFeRD
                 retval.Messages.Add("Invalid invoice descriptor");
                 retval.IsValid = false;
                 return retval;
+            }
+
+            foreach (string error in _MandatoryCodeErrors(descriptor))
+            {
+                retval.Messages.Add(error);
+                retval.IsValid = false;
             }
 
             string currency = descriptor.Currency.EnumToString();

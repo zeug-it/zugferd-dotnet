@@ -89,7 +89,7 @@ namespace ZUGFeRD
                 Profile = default(Profile).FromString(XmlUtils.NodeAsString(doc.DocumentElement, "/*/cbc:CustomizationID", nsmgr)),
                 InvoiceNo = XmlUtils.NodeAsString(doc.DocumentElement, "/*/cbc:ID", nsmgr),
                 InvoiceDate = XmlUtils.NodeAsDateTime(doc.DocumentElement, "/*/cbc:IssueDate", nsmgr),
-                Type = EnumExtensions.StringToEnum<InvoiceType>(XmlUtils.NodeAsString(doc.DocumentElement, typeSelector, nsmgr))
+                Type = EnumExtensions.StringToNullableEnum<InvoiceType>(XmlUtils.NodeAsString(doc.DocumentElement, typeSelector, nsmgr))
             };
 
             foreach (XmlNode node in baseNode.SelectNodes("./cbc:Note", nsmgr))
@@ -245,7 +245,7 @@ namespace ZUGFeRD
             // Für die Summenzuordnung zählt nur eine tatsächlich gelesene Dokumentwährung.
             CurrencyCodes? documentCurrency = EnumExtensions.StringToNullableEnum<CurrencyCodes>(
                 XmlUtils.NodeAsString(doc.DocumentElement, "/*/cbc:DocumentCurrencyCode", nsmgr));
-            retval.Currency = documentCurrency.GetValueOrDefault();
+            retval.Currency = documentCurrency;
 
             // BT-6: AED ist ein gültiger Code, kein Ersatz für eine fehlende Angabe.
             retval.TaxCurrency = EnumExtensions.StringToNullableEnum<CurrencyCodes>(
@@ -394,14 +394,15 @@ namespace ZUGFeRD
             if (documentCurrency.HasValue)
             {
                 retval.TaxTotalAmount = XmlUtils.NodeAsDecimal(doc.DocumentElement,
-                    $"/*/cac:TaxTotal/cbc:TaxAmount[@currencyID='{documentCurrency.Value.EnumToString()}']", nsmgr);
+                    $"/*/cac:TaxTotal/cbc:TaxAmount[normalize-space(@currencyID)='{documentCurrency.Value.EnumToString()}']", nsmgr);
             }
             if (!retval.TaxTotalAmount.HasValue)
             {
                 // R053 kennzeichnet BT-110 durch die eine Kopfgruppe mit Steueraufschlüsselung.
                 // Nur eindeutig zuordenbare Beträge tolerieren; nie das erste BT-111 oder Positionssteuern übernehmen.
                 XmlNodeList taxTotalAmounts = doc.DocumentElement.SelectNodes("/*/cac:TaxTotal[cac:TaxSubtotal]/cbc:TaxAmount", nsmgr);
-                if (taxTotalAmounts?.Count == 1)
+                if (taxTotalAmounts?.Count == 1 &&
+                    (!retval.TaxCurrency.HasValue || XmlUtils.NodeAsString(taxTotalAmounts[0], "./@currencyID", nsmgr) != retval.TaxCurrency.EnumToString()))
                 {
                     retval.TaxTotalAmount = XmlUtils.NodeAsDecimal(taxTotalAmounts[0], ".", nsmgr);
                 }
@@ -409,7 +410,7 @@ namespace ZUGFeRD
             if (retval.TaxCurrency.HasValue && (!documentCurrency.HasValue || retval.TaxCurrency.Value != documentCurrency.Value))
             {
                 retval.TaxTotalAmountInAccountingCurrency = XmlUtils.NodeAsDecimal(doc.DocumentElement,
-                    $"/*/cac:TaxTotal/cbc:TaxAmount[@currencyID='{retval.TaxCurrency.Value.EnumToString()}']", nsmgr);
+                    $"/*/cac:TaxTotal/cbc:TaxAmount[normalize-space(@currencyID)='{retval.TaxCurrency.Value.EnumToString()}']", nsmgr);
             }
             retval.GrandTotalAmount = XmlUtils.NodeAsDecimal(doc.DocumentElement, "//cac:LegalMonetaryTotal/cbc:TaxInclusiveAmount", nsmgr);
             retval.RoundingAmount = XmlUtils.NodeAsDecimal(doc.DocumentElement, "//cac:LegalMonetaryTotal/cbc:PayableRoundingAmount", nsmgr);
@@ -503,7 +504,7 @@ namespace ZUGFeRD
         } // !_IsUblRoot()
 
 
-        private static List<TradeLineItem> _parseTradeLineItem(XmlNode tradeLineItem, CurrencyCodes invoiceCurrency, XmlNamespaceManager nsmgr = null, string parentLineId = null)
+        private static List<TradeLineItem> _parseTradeLineItem(XmlNode tradeLineItem, CurrencyCodes? invoiceCurrency, XmlNamespaceManager nsmgr = null, string parentLineId = null)
         {
             if (tradeLineItem == null)
             {

@@ -207,6 +207,7 @@ namespace ZUGFeRD.Test
 
             var desc = new InvoiceDescriptor
             {
+                Currency = CurrencyCodes.EUR,
                 ContractReferencedDocument = new ContractReferencedDocument
                 {
                     ID = uuid,

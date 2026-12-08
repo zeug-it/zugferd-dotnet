@@ -108,11 +108,11 @@ namespace ZUGFeRD
         public SpecifiedProcuringProject SpecifiedProcuringProject { get; set; }
 
         /// <summary>
-        /// Currency of the invoice
+        /// Currency of the invoice. Null when the read code is missing or unknown.
         ///
         /// BT-5
         /// </summary>
-        public CurrencyCodes Currency { get; set; }
+        public CurrencyCodes? Currency { get; set; }
 
         /// <summary>
         /// The VAT total amount expressed in the accounting currency accepted or
@@ -319,9 +319,9 @@ namespace ZUGFeRD
         /// <summary>
         /// Indicates the type of the document, if it represents an invoice, a credit note or one of the available 'sub types'
         ///
-        /// BT-3
+        /// BT-3. Null when the read code is missing or unknown.
         /// </summary>
-        public InvoiceType Type { get; set; } = InvoiceType.Invoice;
+        public InvoiceType? Type { get; set; } = InvoiceType.Invoice;
 
         /// <summary>
         /// The identifier is defined by the buyer (e.g. contact ID, department, office ID, project code), but provided by the seller in the invoice.
@@ -1146,7 +1146,7 @@ namespace ZUGFeRD
         } // !AddTradeAllowance()
 
 
-        internal void _AddTradeAllowance(decimal? basisAmount, CurrencyCodes currency, decimal actualAmount,
+        internal void _AddTradeAllowance(decimal? basisAmount, CurrencyCodes? currency, decimal actualAmount,
                                          string reason, TaxTypes? taxTypeCode, TaxCategoryCodes? taxCategoryCode, decimal taxPercent,
                                          AllowanceReasonCodes? reasonCode = null)
         {
@@ -1192,7 +1192,7 @@ namespace ZUGFeRD
         } // !AddTradeCharge()
 
 
-        internal void _AddTradeCharge(decimal? basisAmount, CurrencyCodes currency, decimal actualAmount,
+        internal void _AddTradeCharge(decimal? basisAmount, CurrencyCodes? currency, decimal actualAmount,
                                       decimal? chargePercentage,
                                       string reason, TaxTypes? taxTypeCode, TaxCategoryCodes? taxCategoryCode, decimal taxPercent,
                                       ChargeReasonCodes? reasonCode = null)
@@ -1237,7 +1237,7 @@ namespace ZUGFeRD
         } // !AddTradeCharge()
 
 
-        internal void _AddTradeCharge(decimal? basisAmount, CurrencyCodes currency, decimal actualAmount,
+        internal void _AddTradeCharge(decimal? basisAmount, CurrencyCodes? currency, decimal actualAmount,
                                       string reason, TaxTypes? taxTypeCode, TaxCategoryCodes? taxCategoryCode, decimal taxPercent,
                                       ChargeReasonCodes? reasonCode = null)
         {
@@ -1280,7 +1280,7 @@ namespace ZUGFeRD
         } // !AddTradeAllowance()
 
 
-        internal void _AddTradeAllowance(decimal? basisAmount, CurrencyCodes currency, decimal actualAmount, decimal? chargePercentage, string reason, TaxTypes? taxTypeCode, TaxCategoryCodes? taxCategoryCode, decimal taxPercent, AllowanceReasonCodes? reasonCode = null)
+        internal void _AddTradeAllowance(decimal? basisAmount, CurrencyCodes? currency, decimal actualAmount, decimal? chargePercentage, string reason, TaxTypes? taxTypeCode, TaxCategoryCodes? taxCategoryCode, decimal taxPercent, AllowanceReasonCodes? reasonCode = null)
         {
             this.TradeAllowanceCharges.Add(new TradeAllowance()
             {
