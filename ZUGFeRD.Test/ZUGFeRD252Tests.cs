@@ -55,7 +55,7 @@ namespace ZUGFeRD.Test
             namespaces.AddNamespace("ram", Ram);
             namespaces.AddNamespace("rsm", "urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100");
             Assert.AreEqual(source.SelectSingleNode("/rsm:CrossIndustryInvoice/rsm:ExchangedDocument/ram:ID", namespaces)!.InnerText, invoice.InvoiceNo);
-            Assert.AreEqual(source.SelectNodes("//ram:IncludedSupplyChainTradeLineItem", namespaces)!.Count, invoice.TradeLineItems.Count);
+            Assert.HasCount(source.SelectNodes("//ram:IncludedSupplyChainTradeLineItem", namespaces)!.Count, invoice.TradeLineItems);
             string guideline = source.SelectSingleNode("//ram:GuidelineSpecifiedDocumentContextParameter/ram:ID", namespaces)!.InnerText;
             Profile expected = guideline.Contains("xrechnung") ? Profile.XRechnung : guideline.EndsWith(":extended") ? Profile.Extended : guideline.EndsWith(":basicwl") ? Profile.BasicWL : guideline.EndsWith(":minimum") ? Profile.Minimum : guideline.EndsWith(":basic") ? Profile.Basic : Profile.Comfort;
             Assert.AreEqual(expected, invoice.Profile);
@@ -138,10 +138,10 @@ namespace ZUGFeRD.Test
             XmlNamespaceManager ns = new XmlNamespaceManager(document.NameTable);
             ns.AddNamespace("ram", Ram);
             bool extended = profile == Profile.Extended;
-            Assert.AreEqual(extended ? 3 : 0, document.SelectNodes("//ram:SpecifiedFinancialAdjustment", ns)!.Count);
-            Assert.AreEqual(extended ? 1 : 0, document.SelectNodes("//ram:ManufacturerTradeParty", ns)!.Count);
-            Assert.AreEqual(extended ? 1 : 0, document.SelectNodes("//ram:PayerSpecifiedDebtorFinancialInstitution/ram:BICID", ns)!.Count);
-            Assert.AreEqual(extended ? 1 : 0, document.SelectNodes("//ram:PayerPartyDebtorFinancialAccount/ram:AccountName", ns)!.Count);
+            Assert.HasCount(extended ? 3 : 0, document.SelectNodes("//ram:SpecifiedFinancialAdjustment", ns)!);
+            Assert.HasCount(extended ? 1 : 0, document.SelectNodes("//ram:ManufacturerTradeParty", ns)!);
+            Assert.HasCount(extended ? 1 : 0, document.SelectNodes("//ram:PayerSpecifiedDebtorFinancialInstitution/ram:BICID", ns)!);
+            Assert.HasCount(extended ? 1 : 0, document.SelectNodes("//ram:PayerPartyDebtorFinancialAccount/ram:AccountName", ns)!);
             Assert.IsNull(document.SelectSingleNode("//ram:PayerPartyDebtorFinancialAccount/ram:ProprietaryID", ns));
             if (extended)
             {
@@ -157,7 +157,7 @@ namespace ZUGFeRD.Test
             InvoiceDescriptor loaded = InvoiceDescriptor.Load(stream);
             Assert.AreEqual(total, invoice.GrandTotalAmount);
             Assert.AreEqual(total, loaded.GrandTotalAmount);
-            Assert.AreEqual(extended ? 3 : 0, loaded.FinancialAdjustments.Count);
+            Assert.HasCount(extended ? 3 : 0, loaded.FinancialAdjustments);
             if (extended)
             {
                 CollectionAssert.AreEqual(new[] { 12.34m, -2m, 0m }, loaded.FinancialAdjustments.Select(adjustment => adjustment.ActualAmount).ToArray());
