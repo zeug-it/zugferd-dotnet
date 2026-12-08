@@ -57,12 +57,20 @@ namespace ZUGFeRD.Test
         [TestMethod]
         public void TestStoringInvoiceViaFile()
         {
-            string path = "output.xml";
-            InvoiceDescriptor desc = this._InvoiceProvider.CreateInvoice();
-            desc.Save(path, ZUGFeRDVersion.Version1, Profile.Comfort);
+            string path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+            try
+            {
+                InvoiceDescriptor desc = this._InvoiceProvider.CreateInvoice();
+                desc.Save(path, ZUGFeRDVersion.Version1, Profile.Comfort);
 
-            InvoiceDescriptor desc2 = InvoiceDescriptor.Load(path);
-            // TODO: Add more asserts
+                InvoiceDescriptor loaded = InvoiceDescriptor.Load(path);
+                Assert.AreEqual(desc.InvoiceNo, loaded.InvoiceNo);
+                Assert.AreEqual(Profile.Comfort, loaded.Profile);
+            }
+            finally
+            {
+                File.Delete(path);
+            }
         } // !TestStoringInvoiceViaFile()
 
 

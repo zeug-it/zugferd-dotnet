@@ -482,6 +482,16 @@ namespace ZUGFeRD.Test
             desc.TaxTotalAmount = 9.9m * 0.19m;
             desc.GrandTotalAmount = 9.9m * 1.19m;
             desc.DuePayableAmount = 9.9m * 1.19m;
+
+            using var stream = new MemoryStream();
+            desc.Save(stream, ZUGFeRDVersion.Version23, Profile.Extended);
+            stream.Position = 0;
+            var loaded = InvoiceDescriptor.Load(stream);
+            Assert.HasCount(2, loaded.TradeLineItems);
+            var comment = loaded.TradeLineItems[1];
+            Assert.AreEqual("Note", comment.Name);
+            Assert.HasCount(1, comment.AssociatedDocument.Notes);
+            Assert.AreEqual("Dies ist ein Kommentar", comment.AssociatedDocument.Notes[0].Content);
         }
 
 
