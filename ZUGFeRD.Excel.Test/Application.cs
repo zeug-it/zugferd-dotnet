@@ -24,27 +24,30 @@ namespace ZUGFeRD.Excel.Test
 {
     internal class Application
     {
-        internal void Run(Options options)
+        internal void Run(string inputFile, string? outputFile, bool recursive)
         {
-            if (options.InputFile.Contains("*"))
+            if (inputFile.Contains("*"))
             {
-                string baseDirectory = System.IO.Path.GetDirectoryName(options.InputFile);
-                string searchPattern = System.IO.Path.GetFileName(options.InputFile);
-                foreach (string inputPath in System.IO.Directory.GetFiles(baseDirectory, searchPattern, options.Recursive ? SearchOption.AllDirectories : SearchOption.TopDirectoryOnly))
+                string? baseDirectory = Path.GetDirectoryName(inputFile);
+                if (string.IsNullOrEmpty(baseDirectory))
                 {
-                    string outputPath = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(inputPath), String.Format("{0}.{1}", System.IO.Path.GetFileNameWithoutExtension(inputPath), "xlsx"));
+                    baseDirectory = ".";
+                }
+                string searchPattern = System.IO.Path.GetFileName(inputFile);
+                foreach (string inputPath in System.IO.Directory.GetFiles(baseDirectory, searchPattern, recursive ? SearchOption.AllDirectories : SearchOption.TopDirectoryOnly))
+                {
+                    string outputPath = Path.ChangeExtension(inputPath, ".xlsx");
                     InvoiceConverter.ToExcel(inputPath, outputPath);
                 }
             }
             else
             {
-                string outputFile = options.OutputFile;
                 if (String.IsNullOrEmpty(outputFile))
                 {
-                    outputFile = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(options.InputFile), String.Format("{0}.{1}", System.IO.Path.GetFileNameWithoutExtension(options.InputFile), "xlsx"));
+                    outputFile = Path.ChangeExtension(inputFile, ".xlsx");
                 }
 
-                InvoiceConverter.ToExcel(options.InputFile, outputFile);
+                InvoiceConverter.ToExcel(inputFile, outputFile);
             }
         }        
     }

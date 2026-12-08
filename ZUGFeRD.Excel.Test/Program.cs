@@ -27,45 +27,45 @@ namespace ZUGFeRD.Excel.Test
 {
     public class Program
     {
-        public static void Main(string[] args)
+        public static int Main(string[] args)
         {
             Options options = new Options();
 
-            OptionSet set = null;
-            try
+            var set = new OptionSet
             {
-                set = new OptionSet
-                {
-                    { "?|help|h", "Outputs help", m => options.Help = true },
-                    { "i|inputfile=", "ZUGFeRD input file. Might also be a file pattern", i => options.InputFile = i },
-                    { "o|outputfile=", "Excel output file", o => options.OutputFile = o },
-                    { "r|recursive", "In case you pass a pattern as inputfile, recursive determines if sub directories are recursively iterated", c => options.Recursive = true },
-                };
-            }
-            catch (FormatException)
-            {
-                System.Console.WriteLine("Error parsing arguments.");
-                Environment.Exit(-1);
-            }
+                { "?|help|h", "Outputs help", m => options.Help = true },
+                { "i|inputfile=", "ZUGFeRD input file. Might also be a file pattern", i => options.InputFile = i },
+                { "o|outputfile=", "Excel output file", o => options.OutputFile = o },
+                { "r|recursive", "In case you pass a pattern as inputfile, recursive determines if sub directories are recursively iterated", c => options.Recursive = true },
+            };
 
             try
             {
                 set.Parse(args);
             }
-            catch (OptionException)
+            catch (OptionException ex)
             {
-                set.WriteOptionDescriptions(Console.Out);
+                Console.Error.WriteLine(ex.Message);
+                set.WriteOptionDescriptions(Console.Error);
+                return 1;
             }
-
 
             if (options.Help)
             {
                 set.WriteOptionDescriptions(Console.Out);
-                Environment.Exit(0);
+                return 0;
             }
 
-            Application app = new Application();
-            app.Run(options);
+            if (string.IsNullOrWhiteSpace(options.InputFile))
+            {
+                Console.Error.WriteLine("An input file or pattern is required (--inputfile).");
+                set.WriteOptionDescriptions(Console.Error);
+                return 1;
+            }
+
+            var app = new Application();
+            app.Run(options.InputFile, options.OutputFile, options.Recursive);
+            return 0;
         }
     }
 }
