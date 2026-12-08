@@ -42,7 +42,7 @@ jobs:
       - name: Restore with vulnerability audit
         if: runner.os == 'Linux'
         run: |
-          for project in ZUGFeRD.Test ZUGFeRD.PDF.Test ZUGFeRD.Render.Test ZUGFeRD.Excel.Test; do
+          for project in ZUGFeRD.Test ZUGFeRD.PDF.Test ZUGFeRD.Render.Test ZUGFeRD.Excel.Test ZUGFeRD.Validation.Test; do
             dotnet restore "$project/$project.csproj" -p:NuGetAuditMode=all -warnaserror:NU1901,NU1902,NU1903,NU1904
           done
       # Builds every target framework of the library first, so a broken target fails fast.
@@ -56,3 +56,5 @@ jobs:
         run: dotnet test ZUGFeRD.PDF.Test/ZUGFeRD.PDF.Test.csproj --verbosity normal
       - name: Test HTML renderer
         run: dotnet test ZUGFeRD.Render.Test/ZUGFeRD.Render.Test.csproj
+      - name: Test Schematron validation
+        run: dotnet test ZUGFeRD.Validation.Test/ZUGFeRD.Validation.Test.csproj
