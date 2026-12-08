@@ -62,27 +62,43 @@ namespace ZUGFeRD.Excel
 
         public static void ToExcel(InvoiceDescriptor descriptor, string outputPath)
         {
-            if (System.IO.File.Exists(outputPath))
+            outputPath = Path.GetFullPath(outputPath);
+            string temporaryPath = Path.Combine(Path.GetDirectoryName(outputPath), Guid.NewGuid().ToString("N") + ".tmp");
+            bool temporaryFileCreated = false;
+            try
             {
-                try
+                using (var package = new ExcelPackage())
                 {
-                    System.IO.File.Delete(outputPath);
+                    WriteWorkbook(descriptor, package);
+                    using (var stream = new FileStream(temporaryPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                    {
+                        temporaryFileCreated = true;
+                        package.SaveAs(stream);
+                    }
                 }
-                catch
+
+                // Publish only the complete workbook, replacing the directory entry (including symlinks).
+                if (File.Exists(outputPath))
+                    File.Replace(temporaryPath, outputPath, null);
+                else
+                    File.Move(temporaryPath, outputPath);
+                temporaryFileCreated = false;
+            }
+            finally
+            {
+                if (temporaryFileCreated)
                 {
+                    // Cleanup must not hide the export error if the staging file becomes inaccessible.
+                    try { File.Delete(temporaryPath); }
+                    catch (IOException) { }
+                    catch (UnauthorizedAccessException) { }
                 }
             }
-
-            if (System.IO.File.Exists(outputPath))
-            {
-                throw new Exception($"Output file {outputPath} exists and could not be deleted");
-                return;
-            }
-
-            // create/ open  Excel file
-            ExcelPackage pck = new ExcelPackage(new FileInfo(outputPath));
+        } // !ToExcel()
 
 
+        private static void WriteWorkbook(InvoiceDescriptor descriptor, ExcelPackage pck)
+        {
             ExcelWorksheet positionWorksheet = pck.Workbook.Worksheets.Add("Positions");
 
             new ExcelCell(positionWorksheet, PosColumns.LINE_ITEM_NO, 1).setText("No").setBold().setBorderBottom();
@@ -292,7 +308,6 @@ namespace ZUGFeRD.Excel
 
             headWorksheet.Cells[headWorksheet.Dimension.Address].AutoFitColumns();
 
-            pck.Save();
-        } // !ToExcel()
+        } // !WriteWorkbook()
     }
 }

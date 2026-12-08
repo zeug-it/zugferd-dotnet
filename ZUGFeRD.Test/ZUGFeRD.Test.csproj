@@ -22,6 +22,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\ZUGFeRD\ZUGFeRD.csproj" />
+    <ProjectReference Include="..\ZUGFeRD.Excel\ZUGFeRD.Excel.csproj" />
   </ItemGroup>
 
 </Project>
