@@ -62,27 +62,87 @@ namespace ZUGFeRD.Excel
 
         public static void ToExcel(InvoiceDescriptor descriptor, string outputPath)
         {
-            if (System.IO.File.Exists(outputPath))
+            outputPath = Path.GetFullPath(outputPath);
+            string temporaryPath = Path.Combine(Path.GetDirectoryName(outputPath), Guid.NewGuid().ToString("N") + ".tmp");
+            bool temporaryFileCreated = false;
+            try
             {
-                try
+                using (var package = new ExcelPackage())
                 {
-                    System.IO.File.Delete(outputPath);
+                    WriteWorkbook(descriptor, package);
+                    using (var stream = new FileStream(temporaryPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                    {
+                        temporaryFileCreated = true;
+                        package.SaveAs(stream);
+                    }
                 }
-                catch
-                {
-                }
-            }
 
-            if (System.IO.File.Exists(outputPath))
+                // Publish only the complete workbook, replacing the directory entry (including symlinks).
+                if (File.Exists(outputPath))
+                {
+                    string backupPath = System.Runtime.InteropServices.RuntimeInformation.IsOSPlatform(
+                        System.Runtime.InteropServices.OSPlatform.Windows) ? temporaryPath + ".bak" : null;
+                    ReplaceWorkbook(temporaryPath, outputPath, backupPath);
+                }
+                else
+                    File.Move(temporaryPath, outputPath);
+                temporaryFileCreated = false;
+            }
+            finally
             {
-                throw new Exception($"Output file {outputPath} exists and could not be deleted");
+                if (temporaryFileCreated)
+                    DeleteTemporaryFile(temporaryPath);
+            }
+        } // !ToExcel()
+
+
+        private static void ReplaceWorkbook(string temporaryPath, string outputPath, string backupPath)
+        {
+            try
+            {
+                File.Replace(temporaryPath, outputPath, backupPath);
+            }
+            catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
+            {
+                if (backupPath != null)
+                    RecoverPreviousExport(outputPath, backupPath, error);
+                throw;
+            }
+            if (backupPath != null)
+                DeleteTemporaryFile(backupPath);
+        }
+
+
+        private static void RecoverPreviousExport(string outputPath, string backupPath, Exception error)
+        {
+            // ReplaceFileW error 1177 can leave the original under the backup name.
+            if (!File.Exists(backupPath))
                 return;
+            try
+            {
+                if (!File.Exists(outputPath))
+                {
+                    File.Move(backupPath, outputPath);
+                    return;
+                }
             }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+            throw new IOException($"Excel replacement failed. The previous export is preserved at '{backupPath}'.", error);
+        }
 
-            // create/ open  Excel file
-            ExcelPackage pck = new ExcelPackage(new FileInfo(outputPath));
+
+        private static void DeleteTemporaryFile(string path)
+        {
+            // Cleanup must not hide the export error if the temporary file becomes inaccessible.
+            try { File.Delete(path); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
 
 
+        private static void WriteWorkbook(InvoiceDescriptor descriptor, ExcelPackage pck)
+        {
             ExcelWorksheet positionWorksheet = pck.Workbook.Worksheets.Add("Positions");
 
             new ExcelCell(positionWorksheet, PosColumns.LINE_ITEM_NO, 1).setText("No").setBold().setBorderBottom();
@@ -317,7 +377,6 @@ namespace ZUGFeRD.Excel
 
             headWorksheet.Cells[headWorksheet.Dimension.Address].AutoFitColumns();
 
-            pck.Save();
-        } // !ToExcel()
+        } // !WriteWorkbook()
     }
 }
