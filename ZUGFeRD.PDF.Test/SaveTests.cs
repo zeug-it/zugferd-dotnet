@@ -34,6 +34,33 @@ namespace ZUGFeRD.PDF.Test
     public sealed class SaveTests : TestBase
     {
         [TestMethod]
+        [DataRow(true, "pdfSourceStream")]
+        [DataRow(false, "descriptor")]
+        public async Task StreamSaveNamesNullArgument(bool missingSource, string expectedParameter)
+        {
+            using var source = new MemoryStream();
+            using var target = new MemoryStream();
+            var exception = await Assert.ThrowsExceptionAsync<ArgumentNullException>(() =>
+                InvoicePdfProcessor.SaveToPdfAsync(target, ZUGFeRDVersion.Version23, Profile.Comfort,
+                    ZUGFeRDFormats.CII, missingSource ? null! : source, null!));
+
+            Assert.AreEqual(expectedParameter, exception.ParamName);
+        }
+
+
+        [TestMethod]
+        public async Task FileSaveNamesNullDescriptor()
+        {
+            string source = _makeSurePathIsCrossPlatformCompatible(@"..\..\..\dummy.pdf");
+            var exception = await Assert.ThrowsExceptionAsync<ArgumentNullException>(() =>
+                InvoicePdfProcessor.SaveToPdfAsync("unused.pdf", ZUGFeRDVersion.Version23, Profile.Comfort,
+                    ZUGFeRDFormats.CII, source, null!));
+
+            Assert.AreEqual("descriptor", exception.ParamName);
+        }
+
+
+        [TestMethod]
         public void EmbeddedResourceNamesMatchRootNamespace()
         {
             // InvoiceDescriptorPdfSaver loads these by exact name; a RootNamespace change would yield a null stream

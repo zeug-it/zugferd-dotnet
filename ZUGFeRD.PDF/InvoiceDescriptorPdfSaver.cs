@@ -37,12 +37,12 @@ namespace ZUGFeRD.PDF
         {
             if (pdfSourceStream == null)
             {
-                throw new ArgumentNullException("Invalid pdfSourceStream");
+                throw new ArgumentNullException(nameof(pdfSourceStream));
             }
 
             if (descriptor == null)
             {
-                throw new ArgumentNullException("Invalid invoiceDescriptor");
+                throw new ArgumentNullException(nameof(descriptor));
             }
 
             string invoiceFilename = _DetermineFilenameBasedOnVersionAndProfile(version, profile);
@@ -84,7 +84,7 @@ namespace ZUGFeRD.PDF
 
             if (descriptor == null)
             {
-                throw new ArgumentNullException("Invalid invoiceDescriptor");
+                throw new ArgumentNullException(nameof(descriptor));
             }
 
             using (MemoryStream targetStream = new MemoryStream())
