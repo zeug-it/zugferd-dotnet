@@ -79,7 +79,22 @@ namespace ZUGFeRD.Excel
 
                 // Publish only the complete workbook, replacing the directory entry (including symlinks).
                 if (File.Exists(outputPath))
-                    File.Replace(temporaryPath, outputPath, null);
+                {
+                    string backupPath = System.Runtime.InteropServices.RuntimeInformation.IsOSPlatform(
+                        System.Runtime.InteropServices.OSPlatform.Windows) ? temporaryPath + ".bak" : null;
+                    try
+                    {
+                        File.Replace(temporaryPath, outputPath, backupPath);
+                    }
+                    catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
+                    {
+                        if (backupPath != null)
+                            RecoverPreviousExport(outputPath, backupPath, error);
+                        throw;
+                    }
+                    if (backupPath != null)
+                        DeleteTemporaryFile(backupPath);
+                }
                 else
                     File.Move(temporaryPath, outputPath);
                 temporaryFileCreated = false;
@@ -87,14 +102,37 @@ namespace ZUGFeRD.Excel
             finally
             {
                 if (temporaryFileCreated)
-                {
-                    // Cleanup must not hide the export error if the staging file becomes inaccessible.
-                    try { File.Delete(temporaryPath); }
-                    catch (IOException) { }
-                    catch (UnauthorizedAccessException) { }
-                }
+                    DeleteTemporaryFile(temporaryPath);
             }
         } // !ToExcel()
+
+
+        private static void RecoverPreviousExport(string outputPath, string backupPath, Exception error)
+        {
+            // ReplaceFileW error 1177 can leave the original under the backup name.
+            if (!File.Exists(backupPath))
+                return;
+            try
+            {
+                if (!File.Exists(outputPath))
+                {
+                    File.Move(backupPath, outputPath);
+                    return;
+                }
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+            throw new IOException($"Excel replacement failed. The previous export is preserved at '{backupPath}'.", error);
+        }
+
+
+        private static void DeleteTemporaryFile(string path)
+        {
+            // Cleanup must not hide the export error if the temporary file becomes inaccessible.
+            try { File.Delete(path); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
 
 
         private static void WriteWorkbook(InvoiceDescriptor descriptor, ExcelPackage pck)

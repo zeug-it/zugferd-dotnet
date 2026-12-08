@@ -34,6 +34,62 @@ namespace ZUGFeRD.Test
         }
 
         [TestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
+        public void PartialReplacementFailureRecoversOrRetainsOriginal(bool destinationReappeared)
+        {
+            string directory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+            string output = Path.Combine(directory, "invoice.xlsx");
+            string backup = Path.Combine(directory, "original.bak");
+            File.WriteAllText(backup, "original");
+            if (destinationReappeared)
+                File.WriteAllText(output, "concurrent output");
+            try
+            {
+                var recover = typeof(InvoiceConverter).GetMethod("RecoverPreviousExport",
+                    System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+                Assert.IsNotNull(recover);
+                if (destinationReappeared)
+                {
+                    var error = Assert.ThrowsExactly<System.Reflection.TargetInvocationException>(() =>
+                        recover.Invoke(null, new object[] { output, backup, new IOException("replacement failed") }));
+                    Assert.IsInstanceOfType<IOException>(error.InnerException);
+                    StringAssert.Contains(error.InnerException.Message, backup);
+                    Assert.AreEqual("original", File.ReadAllText(backup));
+                    Assert.AreEqual("concurrent output", File.ReadAllText(output));
+                }
+                else
+                {
+                    recover.Invoke(null, new object[] { output, backup, new IOException("replacement failed") });
+                    Assert.AreEqual("original", File.ReadAllText(output));
+                    Assert.IsFalse(File.Exists(backup));
+                }
+            }
+            finally { Directory.Delete(directory, true); }
+        }
+
+        [TestMethod]
+        public void LockedWindowsWorkbookPreservesPreviousExport()
+        {
+            if (!OperatingSystem.IsWindows())
+                Assert.Inconclusive("Windows file sharing semantics are required.");
+            string directory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+            string output = Path.Combine(directory, "invoice.xlsx");
+            try
+            {
+                InvoiceConverter.ToExcel(CreateInvoice(), output);
+                byte[] original = File.ReadAllBytes(output);
+                using (var locked = new FileStream(output, FileMode.Open, FileAccess.Read, FileShare.Read))
+                    Assert.ThrowsExactly<IOException>(() => InvoiceConverter.ToExcel(CreateInvoice(), output));
+                CollectionAssert.AreEqual(original, File.ReadAllBytes(output));
+                Assert.HasCount(1, Directory.GetFiles(directory));
+            }
+            finally { Directory.Delete(directory, true); }
+        }
+
+        [TestMethod]
         public void FailedExportPreservesExistingWorkbook()
         {
             string directory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
