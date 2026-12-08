@@ -10,7 +10,8 @@ C# library for reading and writing ZUGFeRD, Factur-X and XRechnung invoice XML. 
 | --- | --- | --- |
 | ZUGFeRD 1.0 | Basic, Comfort, Extended | Same profiles via `Version1` |
 | ZUGFeRD 2.0 | Minimum, Basic WL, Basic, EN 16931, Extended | Same profile selections via `Version20`. The tested scenarios validate against the bundled 2.0 and 2.0.1 XSDs. |
-| ZUGFeRD 2.1/2.1.1, 2.2, 2.3 and Factur-X 1.0.x | Samples of the five shared profiles read via a common CII reader | `Version23` writes the shared CII form for Minimum, Basic WL, Basic, EN 16931 and Extended. The API has no patch-version selector. |
+| ZUGFeRD 2.1/2.1.1, 2.2, 2.3 and Factur-X 1.0.x | Samples of the five shared profiles read via a common CII reader | `Version23` writes the shared CII form for Minimum, Basic WL, Basic, EN 16931 and Extended. `Version23` retains its historic schema output. |
+| ZUGFeRD 2.5.2 / Factur-X 1.09.2 | All 61 bundled CII XML examples read via the common reader. Shared guideline IDs do not identify the patch version. | Use `Version252` explicitly for CII output; Extended adds financial adjustments, manufacturers and debtor account name/BIC. UBL and PDF output with this target are unsupported. |
 | XRechnung CII | Recognizes guideline IDs for 1.2, 2.0–2.3 and 3.0. The 3.0 extension can return `Profile.Unknown`. | `Version23` with `XRechnung1` emits the 1.2 ID. With `XRechnung`, it emits the 3.0 ID on current dates. |
 | UBL | Invoice and CreditNote input, with partial field coverage. The profile comes from `cbc:CustomizationID`: XRechnung IDs give `Profile.XRechnung`, the Peppol BIS ID gives `Profile.Comfort`, other IDs give `Profile.Unknown`. | Use `Version23`, `Profile.XRechnung` and `ZUGFeRDFormats.UBL`. |
 
@@ -59,6 +60,8 @@ invoice.SetTotals(100m, taxBasisAmount: 100m, taxTotalAmount: 19m,
 
 invoice.Save("zugferd-1.xml", ZUGFeRDVersion.Version1, Profile.Comfort);
 invoice.Save("factur-x.xml", ZUGFeRDVersion.Version23, Profile.Comfort);
+// Explicitly opt in to the 2.5.2 CII schema:
+invoice.Save("factur-x-252.xml", ZUGFeRDVersion.Version252, Profile.Extended);
 
 var fromXml = InvoiceDescriptor.Load("factur-x.xml");
 Console.WriteLine($"{fromXml.InvoiceNo} | {fromXml.Profile} | {fromXml.GrandTotalAmount} {fromXml.Currency}");

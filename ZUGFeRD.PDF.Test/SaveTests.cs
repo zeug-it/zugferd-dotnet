@@ -34,6 +34,29 @@ namespace ZUGFeRD.PDF.Test
     public sealed class SaveTests : TestBase
     {
         [TestMethod]
+        public async Task Unsupported252PdfPreservesDestination()
+        {
+            var invoice = new InvoiceProvider().CreateInvoice();
+            using var source = new MemoryStream();
+            using var target = new MemoryStream(new byte[] { 1, 2, 3 });
+            var error = await Assert.ThrowsExceptionAsync<UnsupportedException>(() =>
+                InvoicePdfProcessor.SaveToPdfAsync(target, ZUGFeRDVersion.Version252, Profile.Comfort,
+                    ZUGFeRDFormats.CII, source, invoice));
+            StringAssert.Contains(error.Message, "2.5.2");
+            CollectionAssert.AreEqual(new byte[] { 1, 2, 3 }, target.ToArray());
+            string path = Path.GetTempFileName();
+            try
+            {
+                File.WriteAllText(path, "original");
+                await Assert.ThrowsExceptionAsync<UnsupportedException>(() =>
+                    InvoicePdfProcessor.SaveToPdfAsync(path, ZUGFeRDVersion.Version252, Profile.Comfort,
+                        ZUGFeRDFormats.CII, _makeSurePathIsCrossPlatformCompatible(@"..\..\..\dummy.pdf"), invoice));
+                Assert.AreEqual("original", File.ReadAllText(path));
+            }
+            finally { File.Delete(path); }
+        }
+
+        [TestMethod]
         [DataRow(true, "pdfSourceStream")]
         [DataRow(false, "descriptor")]
         public async Task StreamSaveNamesNullArgument(bool missingSource, string expectedParameter)

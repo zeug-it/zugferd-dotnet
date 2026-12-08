@@ -179,6 +179,7 @@ namespace ZUGFeRD
                         default: return null;
                     }
                 case ZUGFeRDVersion.Version23:
+                case ZUGFeRDVersion.Version252:
                     switch (profile)
                     {
                         case Profile.Minimum: return "urn:factur-x.eu:1p0:minimum";
@@ -186,7 +187,7 @@ namespace ZUGFeRD
                         case Profile.BasicWL: return "urn:factur-x.eu:1p0:basicwl";
                         case Profile.Comfort: return "urn:cen.eu:en16931:2017";
                         case Profile.Extended: return "urn:cen.eu:en16931:2017#conformant#urn:factur-x.eu:1p0:extended";
-                        case Profile.XRechnung1: return "urn:cen.eu:en16931:2017#compliant#urn:xoev-de:kosit:standard:xrechnung_1.2";
+                        case Profile.XRechnung1: return version == ZUGFeRDVersion.Version23 ? "urn:cen.eu:en16931:2017#compliant#urn:xoev-de:kosit:standard:xrechnung_1.2" : null;
                         case Profile.XRechnung: return "urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0";
                         case Profile.EReporting: return "urn.cpro.gouv.fr:1p0:ereporting";
                         default: return null;

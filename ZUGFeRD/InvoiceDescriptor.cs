@@ -448,6 +448,13 @@ namespace ZUGFeRD
         /// </summary>        
         public List<ServiceCharge> ServiceCharges { get; internal set; } = new List<ServiceCharge>();
 
+
+        /// <summary>
+        /// Gross third-party claims (BG-34), supported by the Extended profile.
+        /// Adding adjustments does not recalculate invoice totals.
+        /// </summary>
+        public List<FinancialAdjustment> FinancialAdjustments { get; internal set; } = new List<FinancialAdjustment>();
+
         /// <summary>
         /// Detailed information on discounts and charges.        
         ///
@@ -1589,6 +1596,8 @@ namespace ZUGFeRD
                     return new InvoiceDescriptor20Writer();
                 case ZUGFeRDVersion.Version23:
                     return new InvoiceDescriptor23Writer();
+                case ZUGFeRDVersion.Version252:
+                    return new InvoiceDescriptor23Writer(version);
                 default:
                     throw new UnsupportedException("New ZUGFeRDVersion '" + version + "' defined but not implemented!");
             }

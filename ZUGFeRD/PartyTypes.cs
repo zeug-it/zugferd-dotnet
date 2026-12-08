@@ -39,7 +39,8 @@ namespace ZUGFeRD
         BuyerAgentTradeParty,
         InvoicerTradeParty,
         PayerTradeParty,
-        SellerTaxRepresentativeTradeParty
+        SellerTaxRepresentativeTradeParty,
+        ManufacturerTradeParty
     }
 
     internal static class PartyTypeExtensions

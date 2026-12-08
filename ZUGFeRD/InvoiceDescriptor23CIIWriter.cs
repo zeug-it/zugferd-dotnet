@@ -28,6 +28,7 @@ namespace ZUGFeRD
     internal class InvoiceDescriptor23CIIWriter : IInvoiceDescriptorWriter
     {
         private ProfileAwareXmlTextWriter _Writer;
+        private readonly ZUGFeRDVersion _Version;
 
 
         private readonly Profile PROFILE_COMFORT_EXTENDED_XRECHNUNG = Profile.Comfort | Profile.Extended | Profile.XRechnung1 | Profile.XRechnung;
@@ -35,8 +36,9 @@ namespace ZUGFeRD
 
 
 
-        internal InvoiceDescriptor23CIIWriter()
+        internal InvoiceDescriptor23CIIWriter(ZUGFeRDVersion version = ZUGFeRDVersion.Version23)
         {
+            _Version = version;
             _Namespaces = new Dictionary<string, string>
             {
                 { "rsm", "urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100" },
@@ -106,7 +108,7 @@ namespace ZUGFeRD
 
             _Writer.WriteStartElement("ram", "GuidelineSpecifiedDocumentContextParameter");
             //Gruppierung der Anwendungsempfehlungsinformationen
-            _Writer.WriteElementString("ram", "ID", this._Descriptor.Profile.EnumToString(ZUGFeRDVersion.Version23));
+            _Writer.WriteElementString("ram", "ID", this._Descriptor.Profile.EnumToString(_Version));
             _Writer.WriteEndElement(); // !ram:GuidelineSpecifiedDocumentContextParameter
             _Writer.WriteEndElement(); // !rsm:ExchangedDocumentContext
             #endregion
@@ -257,6 +259,11 @@ namespace ZUGFeRD
                     _Writer.WriteStartElement("ram", "OriginTradeCountry", PROFILE_COMFORT_EXTENDED_XRECHNUNG);
                     _Writer.WriteElementString("ram", "ID", tradeLineItem.OriginTradeCountry.EnumToString());
                     _Writer.WriteEndElement(); // !ram:OriginTradeCountry
+                }
+
+                if (_Version == ZUGFeRDVersion.Version252)
+                {
+                    _writeOptionalParty(_Writer, PartyTypes.ManufacturerTradeParty, tradeLineItem.Manufacturer, Profile.Extended);
                 }
 
                 if ((descriptor.Profile == Profile.Extended) && (tradeLineItem.IncludedReferencedProducts?.Any() == true)) // BG-X-1
@@ -1015,10 +1022,21 @@ namespace ZUGFeRD
                         _Writer.WriteOptionalElementString("ram", "Information", this._Descriptor.PaymentMeans.Information, PROFILE_COMFORT_EXTENDED_XRECHNUNG);
                     }
 
-                    // DebtorFinancialAccountType has IBANID only (BT-91); AccountName and ProprietaryID are not allowed in any profile.
+                    // ZUGFeRD 2.5.2 adds AccountName and debtor BIC in Extended; ProprietaryID remains unsupported.
                     _Writer.WriteStartElement("ram", "PayerPartyDebtorFinancialAccount", ALL_PROFILES ^ Profile.Minimum);
                     _Writer.WriteElementString("ram", "IBANID", account.IBAN);
+                    if (_Version == ZUGFeRDVersion.Version252)
+                    {
+                        _Writer.WriteOptionalElementString("ram", "AccountName", account.Name, Profile.Extended);
+                    }
                     _Writer.WriteEndElement(); // !PayerPartyDebtorFinancialAccount
+
+                    if (_Version == ZUGFeRDVersion.Version252 && !String.IsNullOrWhiteSpace(account.BIC))
+                    {
+                        _Writer.WriteStartElement("ram", "PayerSpecifiedDebtorFinancialInstitution", Profile.Extended);
+                        _Writer.WriteElementString("ram", "BICID", account.BIC);
+                        _Writer.WriteEndElement();
+                    }
 
                     _Writer.WriteEndElement(); // !SpecifiedTradeSettlementPaymentMeans
                 }
@@ -1264,6 +1282,17 @@ namespace ZUGFeRD
             _writeOptionalAmount(_Writer, "ram", "DuePayableAmount", this._Descriptor.DuePayableAmount);                                // Fälliger Zahlungsbetrag
             _Writer.WriteEndElement(); // !ram:SpecifiedTradeSettlementMonetarySummation
             #endregion
+
+            if (_Version == ZUGFeRDVersion.Version252 && this._Descriptor.Profile == Profile.Extended)
+            {
+                foreach (FinancialAdjustment adjustment in this._Descriptor.FinancialAdjustments)
+                {
+                    _Writer.WriteStartElement("ram", "SpecifiedFinancialAdjustment");
+                    _Writer.WriteElementString("ram", "Reason", adjustment.Reason);
+                    _Writer.WriteElementString("ram", "ActualAmount", _formatDecimal(adjustment.ActualAmount, 2));
+                    _Writer.WriteEndElement();
+                }
+            }
 
             #region InvoiceReferencedDocument
             foreach (InvoiceReferencedDocument invoiceReferencedDocument in this._Descriptor.GetInvoiceReferencedDocuments())
@@ -1886,6 +1915,7 @@ namespace ZUGFeRD
                 case PartyTypes.SalesAgentTradeParty:
                 case PartyTypes.ShipFromTradeParty:
                 case PartyTypes.UltimateShipToTradeParty:
+                case PartyTypes.ManufacturerTradeParty:
                     if (this._Descriptor.Profile != Profile.Extended) { return; }
                     break;
                 default:
@@ -1918,6 +1948,15 @@ namespace ZUGFeRD
             writer.WriteEndElement();
         } // !_writeOptionalLegalOrganization()
 
+
+        private static void _writeManufacturerID(ProfileAwareXmlTextWriter writer, string element, GlobalID id)
+        {
+            if (String.IsNullOrWhiteSpace(id?.ID)) return;
+            writer.WriteStartElement("ram", element);
+            if (!String.IsNullOrWhiteSpace(id.GetSchemeID())) writer.WriteAttributeString("schemeID", id.GetSchemeID());
+            writer.WriteValue(id.ID);
+            writer.WriteEndElement();
+        }
 
         private void _writeOptionalParty(ProfileAwareXmlTextWriter writer, PartyTypes partyType, Party party, Profile profile, Contact contact = null, ElectronicAddress electronicAddress = null, List<TaxRegistration> taxRegistrations = null)
         {
@@ -1967,6 +2006,9 @@ namespace ZUGFeRD
                 case PartyTypes.BuyerAgentTradeParty:
                     writer.WriteStartElement("ram", "BuyerAgentTradeParty", profile);
                     break;
+                case PartyTypes.ManufacturerTradeParty:
+                    writer.WriteStartElement("ram", "ManufacturerTradeParty", profile);
+                    break;
                 case PartyTypes.InvoicerTradeParty:
                     writer.WriteStartElement("ram", "InvoicerTradeParty", profile);
                     break;
@@ -1974,12 +2016,23 @@ namespace ZUGFeRD
                     return;
             }
 
-            if (!string.IsNullOrWhiteSpace(party.ID?.ID))
+            ManufacturerParty manufacturer = partyType == PartyTypes.ManufacturerTradeParty ? party as ManufacturerParty : null;
+            if (manufacturer != null)
+            {
+                _writeManufacturerID(writer, "ID", manufacturer.ID);
+                foreach (GlobalID id in manufacturer.AdditionalIDs) _writeManufacturerID(writer, "ID", id);
+                _writeManufacturerID(writer, "GlobalID", manufacturer.GlobalID);
+                foreach (GlobalID id in manufacturer.AdditionalGlobalIDs) _writeManufacturerID(writer, "GlobalID", id);
+                electronicAddress = manufacturer.ElectronicAddress;
+                taxRegistrations = manufacturer.TaxRegistrations;
+            }
+
+            if (manufacturer == null && !string.IsNullOrWhiteSpace(party.ID?.ID))
             {
                 writer.WriteOptionalElementString("ram", "ID", party.ID.ID, ALL_PROFILES ^ Profile.Minimum);
             }
 
-            if (!String.IsNullOrWhiteSpace(party.GlobalID?.ID) && !String.IsNullOrWhiteSpace(party.GlobalID.GetSchemeID()))
+            if (manufacturer == null && !String.IsNullOrWhiteSpace(party.GlobalID?.ID) && !String.IsNullOrWhiteSpace(party.GlobalID.GetSchemeID()))
             {
                 writer.WriteStartElement("ram", "GlobalID", ALL_PROFILES ^ Profile.Minimum);
                 writer.WriteAttributeString("schemeID", party.GlobalID.GetSchemeID());
@@ -1988,12 +2041,19 @@ namespace ZUGFeRD
             }
 
             writer.WriteOptionalElementString("ram", "Name", party.Name);
+            if (manufacturer != null) writer.WriteOptionalElementString("ram", "RoleCode", manufacturer.RoleCode);
             writer.WriteOptionalElementString("ram", "Description", party.Description, PROFILE_COMFORT_EXTENDED_XRECHNUNG); // BT-33
 
             _writeOptionalLegalOrganization(writer, "ram", "SpecifiedLegalOrganization", party.SpecifiedLegalOrganization, partyType);
-            _writeOptionalContact(writer, "ram", "DefinedTradeContact", contact, PROFILE_COMFORT_EXTENDED_XRECHNUNG);
+            if (manufacturer != null)
+            {
+                foreach (Contact manufacturerContact in manufacturer.Contacts)
+                    _writeOptionalContact(writer, "ram", "DefinedTradeContact", manufacturerContact, Profile.Extended, true);
+            }
+            else _writeOptionalContact(writer, "ram", "DefinedTradeContact", contact, PROFILE_COMFORT_EXTENDED_XRECHNUNG);
 
-            if ((this._Descriptor.Profile == Profile.Extended) || partyType.In(PartyTypes.BuyerTradeParty, PartyTypes.SellerTradeParty, PartyTypes.SellerTaxRepresentativeTradeParty, PartyTypes.BuyerTaxRepresentativeTradeParty, PartyTypes.ShipToTradeParty, PartyTypes.ShipToTradeParty, PartyTypes.UltimateShipToTradeParty, PartyTypes.SalesAgentTradeParty))
+            bool hasManufacturerAddress = partyType != PartyTypes.ManufacturerTradeParty || manufacturer?.HasPostalAddress == true;
+            if (hasManufacturerAddress && ((this._Descriptor.Profile == Profile.Extended) || partyType.In(PartyTypes.BuyerTradeParty, PartyTypes.SellerTradeParty, PartyTypes.SellerTaxRepresentativeTradeParty, PartyTypes.BuyerTaxRepresentativeTradeParty, PartyTypes.ShipToTradeParty, PartyTypes.ShipToTradeParty, PartyTypes.UltimateShipToTradeParty, PartyTypes.SalesAgentTradeParty)))
             {
                 writer.WriteStartElement("ram", "PostalTradeAddress");
                 writer.WriteOptionalElementString("ram", "PostcodeCode", party.Postcode, ALL_PROFILES ^ Profile.Minimum); // buyer: BT-53
@@ -2029,6 +2089,7 @@ namespace ZUGFeRD
                 {
                     // FC allowed only in Comfort, Extended and XRechnung profile for SellerTradeParty (and TODO: ItemSellerTradeParty)
                     if (taxRegistration.SchemeID == TaxRegistrationSchemeID.FC
+                        && manufacturer == null
                         && !(partyType == PartyTypes.SellerTradeParty && this._Descriptor.Profile.In(Profile.Extended, Profile.Comfort, Profile.XRechnung1, Profile.XRechnung)))
                     {
                         continue;
@@ -2047,7 +2108,7 @@ namespace ZUGFeRD
         } // !_writeOptionalParty()
 
 
-        private void _writeOptionalContact(ProfileAwareXmlTextWriter writer, string prefix, string contactTag, Contact contact, Profile profile = Profile.Unknown)
+        private void _writeOptionalContact(ProfileAwareXmlTextWriter writer, string prefix, string contactTag, Contact contact, Profile profile = Profile.Unknown, bool manufacturerContact = false)
         {
             if (contact == null)
             {
@@ -2058,6 +2119,7 @@ namespace ZUGFeRD
 
             writer.WriteOptionalElementString("ram", "PersonName", contact.Name);
             writer.WriteOptionalElementString("ram", "DepartmentName", contact.OrgUnit);
+            if (manufacturerContact) writer.WriteOptionalElementString("ram", "TypeCode", contact.TypeCode);
 
             if (!String.IsNullOrWhiteSpace(contact.PhoneNo))
             {
