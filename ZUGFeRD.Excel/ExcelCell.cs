@@ -48,7 +48,7 @@ namespace ZUGFeRD.Excel
         public ExcelCell(ExcelWorksheet worksheet, string cell)
         {
             this._worksheet = worksheet;
-            string rowValue = Regex.Match(cell, @"\d+").Value;
+            string rowValue = Regex.Match(cell, @"\d+", RegexOptions.None, TimeSpan.FromSeconds(1)).Value;
             this._row = Int32.Parse(rowValue);
             this._column = cell.Replace(rowValue, "");
             this._cell = cell;
