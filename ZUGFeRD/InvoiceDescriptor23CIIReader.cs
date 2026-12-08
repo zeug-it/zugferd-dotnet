@@ -515,7 +515,7 @@ namespace ZUGFeRD
                 BrandName = XmlUtils.NodeAsString(tradeLineItem, ".//ram:SpecifiedTradeProduct/ram:BrandName", nsmgr),
                 ModelName = XmlUtils.NodeAsString(tradeLineItem, ".//ram:SpecifiedTradeProduct/ram:ModelName", nsmgr),
                 BilledQuantity = XmlUtils.NodeAsDecimal(tradeLineItem, ".//ram:BilledQuantity", nsmgr, 0).Value,
-                Manufacturer = _ReadCiiParty(tradeLineItem, "./ram:SpecifiedTradeProduct/ram:ManufacturerTradeParty", nsmgr),
+                Manufacturer = _ReadManufacturer(tradeLineItem, "./ram:SpecifiedTradeProduct/ram:ManufacturerTradeParty", nsmgr),
                 ShipTo = _ReadCiiParty(tradeLineItem, ".//ram:SpecifiedLineTradeDelivery/ram:ShipToTradeParty", nsmgr),
                 UltimateShipTo = _ReadCiiParty(tradeLineItem, ".//ram:SpecifiedLineTradeDelivery/ram:UltimateShipToTradeParty", nsmgr),
                 ChargeFreeQuantity = XmlUtils.NodeAsDecimal(tradeLineItem, ".//ram:ChargeFreeQuantity", nsmgr),
@@ -726,6 +726,32 @@ namespace ZUGFeRD
             return item;
         } // !_parseTradeLineItem()
 
+
+        private static ManufacturerParty _ReadManufacturer(XmlNode baseNode, string xpath, XmlNamespaceManager nsmgr)
+        {
+            ManufacturerParty party = _ReadCiiParty<ManufacturerParty>(baseNode, xpath, nsmgr);
+            if (party == null) return null;
+            XmlNode node = baseNode.SelectSingleNode(xpath, nsmgr);
+            foreach (XmlNode id in node.SelectNodes("ram:ID", nsmgr).Cast<XmlNode>().Skip(1))
+                party.AdditionalIDs.Add(_ReadGlobalID(id, ".", nsmgr));
+            foreach (XmlNode id in node.SelectNodes("ram:GlobalID", nsmgr).Cast<XmlNode>().Skip(1))
+                party.AdditionalGlobalIDs.Add(_ReadGlobalID(id, ".", nsmgr));
+            party.RoleCode = XmlUtils.NodeAsString(node, "ram:RoleCode", nsmgr);
+            foreach (XmlNode contactNode in node.SelectNodes("ram:DefinedTradeContact", nsmgr))
+            {
+                Contact contact = _nodeAsContact(contactNode, ".", nsmgr);
+                contact.TypeCode = XmlUtils.NodeAsString(contactNode, "ram:TypeCode", nsmgr);
+                party.Contacts.Add(contact);
+            }
+            party.ElectronicAddress = _ReadElectronicAddress(node, ".", nsmgr);
+            foreach (XmlNode tax in node.SelectNodes("ram:SpecifiedTaxRegistration", nsmgr))
+                party.TaxRegistrations.Add(new TaxRegistration
+                {
+                    No = XmlUtils.NodeAsString(tax, "ram:ID", nsmgr),
+                    SchemeID = default(TaxRegistrationSchemeID).FromString(XmlUtils.NodeAsString(tax, "ram:ID/@schemeID", nsmgr))
+                });
+            return party;
+        }
 
         /// <summary>
         /// Tries to parse payment terms from #SKONTO# / #VERZUG# format in the description field.

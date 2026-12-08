@@ -1949,6 +1949,15 @@ namespace ZUGFeRD
         } // !_writeOptionalLegalOrganization()
 
 
+        private static void _writeManufacturerID(ProfileAwareXmlTextWriter writer, string element, GlobalID id)
+        {
+            if (String.IsNullOrWhiteSpace(id?.ID)) return;
+            writer.WriteStartElement("ram", element);
+            if (!String.IsNullOrWhiteSpace(id.GetSchemeID())) writer.WriteAttributeString("schemeID", id.GetSchemeID());
+            writer.WriteValue(id.ID);
+            writer.WriteEndElement();
+        }
+
         private void _writeOptionalParty(ProfileAwareXmlTextWriter writer, PartyTypes partyType, Party party, Profile profile, Contact contact = null, ElectronicAddress electronicAddress = null, List<TaxRegistration> taxRegistrations = null)
         {
             if (party == null)
@@ -2007,12 +2016,25 @@ namespace ZUGFeRD
                     return;
             }
 
-            if (!string.IsNullOrWhiteSpace(party.ID?.ID))
+            ManufacturerParty manufacturer = partyType == PartyTypes.ManufacturerTradeParty ? party as ManufacturerParty : null;
+            if (manufacturer != null)
+            {
+                if (manufacturer.TaxRegistrations.Count > 2)
+                    throw new ArgumentException("A manufacturer permits at most two tax registrations.", nameof(party));
+                _writeManufacturerID(writer, "ID", manufacturer.ID);
+                foreach (GlobalID id in manufacturer.AdditionalIDs) _writeManufacturerID(writer, "ID", id);
+                _writeManufacturerID(writer, "GlobalID", manufacturer.GlobalID);
+                foreach (GlobalID id in manufacturer.AdditionalGlobalIDs) _writeManufacturerID(writer, "GlobalID", id);
+                electronicAddress = manufacturer.ElectronicAddress;
+                taxRegistrations = manufacturer.TaxRegistrations;
+            }
+
+            if (manufacturer == null && !string.IsNullOrWhiteSpace(party.ID?.ID))
             {
                 writer.WriteOptionalElementString("ram", "ID", party.ID.ID, ALL_PROFILES ^ Profile.Minimum);
             }
 
-            if (!String.IsNullOrWhiteSpace(party.GlobalID?.ID) && !String.IsNullOrWhiteSpace(party.GlobalID.GetSchemeID()))
+            if (manufacturer == null && !String.IsNullOrWhiteSpace(party.GlobalID?.ID) && !String.IsNullOrWhiteSpace(party.GlobalID.GetSchemeID()))
             {
                 writer.WriteStartElement("ram", "GlobalID", ALL_PROFILES ^ Profile.Minimum);
                 writer.WriteAttributeString("schemeID", party.GlobalID.GetSchemeID());
@@ -2021,10 +2043,16 @@ namespace ZUGFeRD
             }
 
             writer.WriteOptionalElementString("ram", "Name", party.Name);
+            if (manufacturer != null) writer.WriteOptionalElementString("ram", "RoleCode", manufacturer.RoleCode);
             writer.WriteOptionalElementString("ram", "Description", party.Description, PROFILE_COMFORT_EXTENDED_XRECHNUNG); // BT-33
 
             _writeOptionalLegalOrganization(writer, "ram", "SpecifiedLegalOrganization", party.SpecifiedLegalOrganization, partyType);
-            _writeOptionalContact(writer, "ram", "DefinedTradeContact", contact, PROFILE_COMFORT_EXTENDED_XRECHNUNG);
+            if (manufacturer != null)
+            {
+                foreach (Contact manufacturerContact in manufacturer.Contacts)
+                    _writeOptionalContact(writer, "ram", "DefinedTradeContact", manufacturerContact, Profile.Extended, true);
+            }
+            else _writeOptionalContact(writer, "ram", "DefinedTradeContact", contact, PROFILE_COMFORT_EXTENDED_XRECHNUNG);
 
             bool hasManufacturerAddress = partyType != PartyTypes.ManufacturerTradeParty || party.Country.HasValue ||
                 new[] { party.Postcode, party.Street, party.Street2, party.AddressLine3, party.City, party.CountrySubdivisionName }.Any(value => !String.IsNullOrWhiteSpace(value));
@@ -2064,6 +2092,7 @@ namespace ZUGFeRD
                 {
                     // FC allowed only in Comfort, Extended and XRechnung profile for SellerTradeParty (and TODO: ItemSellerTradeParty)
                     if (taxRegistration.SchemeID == TaxRegistrationSchemeID.FC
+                        && manufacturer == null
                         && !(partyType == PartyTypes.SellerTradeParty && this._Descriptor.Profile.In(Profile.Extended, Profile.Comfort, Profile.XRechnung1, Profile.XRechnung)))
                     {
                         continue;
@@ -2082,7 +2111,7 @@ namespace ZUGFeRD
         } // !_writeOptionalParty()
 
 
-        private void _writeOptionalContact(ProfileAwareXmlTextWriter writer, string prefix, string contactTag, Contact contact, Profile profile = Profile.Unknown)
+        private void _writeOptionalContact(ProfileAwareXmlTextWriter writer, string prefix, string contactTag, Contact contact, Profile profile = Profile.Unknown, bool manufacturerContact = false)
         {
             if (contact == null)
             {
@@ -2093,6 +2122,7 @@ namespace ZUGFeRD
 
             writer.WriteOptionalElementString("ram", "PersonName", contact.Name);
             writer.WriteOptionalElementString("ram", "DepartmentName", contact.OrgUnit);
+            if (manufacturerContact) writer.WriteOptionalElementString("ram", "TypeCode", contact.TypeCode);
 
             if (!String.IsNullOrWhiteSpace(contact.PhoneNo))
             {

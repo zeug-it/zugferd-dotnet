@@ -33,6 +33,9 @@ namespace ZUGFeRD
         /// </summary>
         public string Name { get; set; }
 
+        /// <summary>Contact type code; used for manufacturer contacts (BT-X-602).</summary>
+        public string TypeCode { get; set; }
+
         /// <summary>
         /// Contact organizational unit (with a party)
         /// </summary>

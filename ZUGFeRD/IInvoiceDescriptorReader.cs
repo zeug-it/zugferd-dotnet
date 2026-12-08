@@ -319,6 +319,11 @@ namespace ZUGFeRD
         /// </summary>
         protected static Party _ReadCiiParty(XmlNode baseNode, string xpath, XmlNamespaceManager nsmgr = null)
         {
+            return _ReadCiiParty<Party>(baseNode, xpath, nsmgr);
+        }
+
+        protected static T _ReadCiiParty<T>(XmlNode baseNode, string xpath, XmlNamespaceManager nsmgr) where T : Party, new()
+        {
             if (baseNode == null)
             {
                 return null;
@@ -330,7 +335,7 @@ namespace ZUGFeRD
                 return null;
             }
 
-            Party retval = new Party()
+            T retval = new T()
             {
                 ID = _ReadGlobalID(node, "./ram:ID", nsmgr),
                 GlobalID = _ReadGlobalID(node, "./ram:GlobalID", nsmgr),

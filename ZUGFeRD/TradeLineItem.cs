@@ -340,7 +340,7 @@ namespace ZUGFeRD
         /// <summary>
         /// Product manufacturer (BG-X-93), supported by the Extended profile.
         /// </summary>
-        public Party Manufacturer { get; set; }
+        public ManufacturerParty Manufacturer { get; set; }
 
 
         /// <summary>

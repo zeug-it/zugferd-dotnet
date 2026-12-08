@@ -194,7 +194,7 @@ namespace ZUGFeRD.Test
             invoice.FinancialAdjustments.Add(new FinancialAdjustment { Reason = "Third-party claim", ActualAmount = 12.34m });
             invoice.FinancialAdjustments.Add(new FinancialAdjustment { Reason = "Correction", ActualAmount = -2m });
             invoice.FinancialAdjustments.Add(new FinancialAdjustment { Reason = "Zero", ActualAmount = 0m });
-            invoice.TradeLineItems[0].Manufacturer = new Party { Name = "Manufacturer", ID = new GlobalID { ID = "M1" }, SpecifiedLegalOrganization = new LegalOrganization { TradingBusinessName = "Maker" } };
+            invoice.TradeLineItems[0].Manufacturer = new ManufacturerParty { Name = "Manufacturer", ID = new GlobalID { ID = "M1" }, SpecifiedLegalOrganization = new LegalOrganization { TradingBusinessName = "Maker" } };
             if (manufacturerAddress)
             {
                 invoice.TradeLineItems[0].Manufacturer.Country = CountryCodes.DE;
