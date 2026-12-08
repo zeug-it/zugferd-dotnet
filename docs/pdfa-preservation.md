@@ -78,6 +78,13 @@ Packaging source: bundled `documentation/zugferd252de/Dokumentation/0_FACTUR-X
 1.09.2 DE.pdf`, pp. 29–34 and 75–76. veraPDF invocation/report semantics:
 <https://docs.verapdf.org/cli/validation/>.
 
+Version252 Comfort/Extended seller and buyer contacts with both a person and a
+department serialize as one `PersonName` containing `person, department`, as
+required by published CII-SR-465/466 (one BT-41/BT-56). Standalone person or
+department values retain their own element. This does not change older targets,
+XRechnung, manufacturer contacts or other parties, and does not modify caller
+objects or repair arbitrary XML supplied to the validator.
+
 ## Verification
 
 Portable tests use a verifier probe to test staging, rejection and preservation.

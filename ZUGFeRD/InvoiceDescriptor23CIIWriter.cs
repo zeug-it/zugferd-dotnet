@@ -2050,7 +2050,10 @@ namespace ZUGFeRD
                 foreach (Contact manufacturerContact in manufacturer.Contacts)
                     _writeOptionalContact(writer, "ram", "DefinedTradeContact", manufacturerContact, Profile.Extended, true);
             }
-            else _writeOptionalContact(writer, "ram", "DefinedTradeContact", contact, PROFILE_COMFORT_EXTENDED_XRECHNUNG);
+            else _writeOptionalContact(writer, "ram", "DefinedTradeContact", contact, PROFILE_COMFORT_EXTENDED_XRECHNUNG,
+                combineNameAndDepartment: _Version == ZUGFeRDVersion.Version252 &&
+                    this._Descriptor.Profile.In(Profile.Comfort, Profile.Extended) &&
+                    partyType.In(PartyTypes.SellerTradeParty, PartyTypes.BuyerTradeParty));
 
             bool hasManufacturerAddress = partyType != PartyTypes.ManufacturerTradeParty || manufacturer?.HasPostalAddress == true;
             if (hasManufacturerAddress && ((this._Descriptor.Profile == Profile.Extended) || partyType.In(PartyTypes.BuyerTradeParty, PartyTypes.SellerTradeParty, PartyTypes.SellerTaxRepresentativeTradeParty, PartyTypes.BuyerTaxRepresentativeTradeParty, PartyTypes.ShipToTradeParty, PartyTypes.ShipToTradeParty, PartyTypes.UltimateShipToTradeParty, PartyTypes.SalesAgentTradeParty)))
@@ -2108,7 +2111,7 @@ namespace ZUGFeRD
         } // !_writeOptionalParty()
 
 
-        private void _writeOptionalContact(ProfileAwareXmlTextWriter writer, string prefix, string contactTag, Contact contact, Profile profile = Profile.Unknown, bool manufacturerContact = false)
+        private void _writeOptionalContact(ProfileAwareXmlTextWriter writer, string prefix, string contactTag, Contact contact, Profile profile = Profile.Unknown, bool manufacturerContact = false, bool combineNameAndDepartment = false)
         {
             if (contact == null)
             {
@@ -2117,8 +2120,16 @@ namespace ZUGFeRD
 
             writer.WriteStartElement(prefix, contactTag, profile);
 
-            writer.WriteOptionalElementString("ram", "PersonName", contact.Name);
-            writer.WriteOptionalElementString("ram", "DepartmentName", contact.OrgUnit);
+            // Factur-X 1.09.2 CII-SR-465/466 map seller/buyer person and department to one BT-41/BT-56.
+            if (combineNameAndDepartment && !String.IsNullOrWhiteSpace(contact.Name) && !String.IsNullOrWhiteSpace(contact.OrgUnit))
+            {
+                writer.WriteOptionalElementString("ram", "PersonName", contact.Name + ", " + contact.OrgUnit);
+            }
+            else
+            {
+                writer.WriteOptionalElementString("ram", "PersonName", contact.Name);
+                writer.WriteOptionalElementString("ram", "DepartmentName", contact.OrgUnit);
+            }
             if (manufacturerContact) writer.WriteOptionalElementString("ram", "TypeCode", contact.TypeCode);
 
             if (!String.IsNullOrWhiteSpace(contact.PhoneNo))

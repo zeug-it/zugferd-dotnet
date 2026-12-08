@@ -22,5 +22,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../ZUGFeRD.Validation/ZUGFeRD.Validation.csproj" />
+    <ProjectReference Include="../ZUGFeRD.PDF/ZUGFeRD.PDF.csproj" />
+    <Compile Include="../ZUGFeRD.PDF.Test/InvoiceProvider.cs" Link="InvoiceProvider.cs" />
   </ItemGroup>
 </Project>
