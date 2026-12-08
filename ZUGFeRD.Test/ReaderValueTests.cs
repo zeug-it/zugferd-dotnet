@@ -214,7 +214,7 @@ namespace ZUGFeRD.Test
         public void MissingAndUnknownMandatoryCodesStayNull(string fixture)
         {
             string xml = _ReadDemo(fixture);
-            foreach (string? value in new[] { null, "", "999", "2", "garbage" })
+            foreach (string? value in new[] { null, "", "999", "2", "garbage", "AED,AFN", "Invoice,Invoice" })
             {
                 string changed = Regex.Replace(xml, @"(<(?:\w+:)?(?:InvoiceTypeCode|CreditNoteTypeCode|TypeCode)>)[^<]*(</(?:\w+:)?(?:InvoiceTypeCode|CreditNoteTypeCode|TypeCode)>)", value == null ? "" : "${1}" + value + "${2}", RegexOptions.None, TimeSpan.FromSeconds(1));
                 changed = Regex.Replace(changed, @"(<(?:\w+:)?(?:InvoiceCurrencyCode|DocumentCurrencyCode)>)[^<]*(</(?:\w+:)?(?:InvoiceCurrencyCode|DocumentCurrencyCode)>)", value == null ? "" : "${1}" + value + "${2}", RegexOptions.None, TimeSpan.FromSeconds(1));
@@ -336,6 +336,17 @@ namespace ZUGFeRD.Test
             Assert.IsNull(desc.Currency);
             Assert.IsNull(desc.TaxTotalAmount);
             Assert.AreEqual(62.50m, desc.TaxTotalAmountInAccountingCurrency);
+        }
+
+
+        [TestMethod]
+        [DataRow("PCE", QuantityCodes.C62)]
+        [DataRow(" C62 ", QuantityCodes.C62)]
+        [DataRow(" c62 ", QuantityCodes.C62)]
+        public void SingleAndLegacyQuantityCodesRemainSupported(string code, QuantityCodes expected)
+        {
+            InvoiceDescriptor desc = _LoadCii(line: "<ram:SpecifiedLineTradeDelivery><ram:BilledQuantity unitCode=\"" + code + "\">1</ram:BilledQuantity></ram:SpecifiedLineTradeDelivery>");
+            Assert.AreEqual(expected, desc.TradeLineItems.Single().UnitCode);
         }
 
 

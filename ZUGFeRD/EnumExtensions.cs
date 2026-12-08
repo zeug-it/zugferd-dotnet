@@ -119,13 +119,13 @@ namespace ZUGFeRD
                 }
             }
 
-            // member names never start with a digit or sign; Enum.TryParse would read those as ordinals
-            if (char.IsDigit(value[0]) || value[0] == '-' || value[0] == '+')
+            // Only a single member name is allowed here; mapped and legacy values were resolved above.
+            if (value.IndexOf(',') >= 0 || char.IsDigit(value[0]) || value[0] == '-' || value[0] == '+')
             {
                 return null;
             }
 
-            // use default behavior if we have no custom mapping; IsDefined rejects flag combinations like "A,B"
+            // Resolve a member name, retaining the existing case-insensitive behavior.
             if (Enum.TryParse(value, true, out T result) && Enum.IsDefined(typeof(T), result))
             {
                 return result;
