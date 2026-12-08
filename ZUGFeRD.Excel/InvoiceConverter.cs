@@ -62,27 +62,87 @@ namespace ZUGFeRD.Excel
 
         public static void ToExcel(InvoiceDescriptor descriptor, string outputPath)
         {
-            if (System.IO.File.Exists(outputPath))
+            outputPath = Path.GetFullPath(outputPath);
+            string temporaryPath = Path.Combine(Path.GetDirectoryName(outputPath), Guid.NewGuid().ToString("N") + ".tmp");
+            bool temporaryFileCreated = false;
+            try
             {
-                try
+                using (var package = new ExcelPackage())
                 {
-                    System.IO.File.Delete(outputPath);
+                    WriteWorkbook(descriptor, package);
+                    using (var stream = new FileStream(temporaryPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                    {
+                        temporaryFileCreated = true;
+                        package.SaveAs(stream);
+                    }
                 }
-                catch
-                {
-                }
-            }
 
-            if (System.IO.File.Exists(outputPath))
+                // Publish only the complete workbook, replacing the directory entry (including symlinks).
+                if (File.Exists(outputPath))
+                {
+                    string backupPath = System.Runtime.InteropServices.RuntimeInformation.IsOSPlatform(
+                        System.Runtime.InteropServices.OSPlatform.Windows) ? temporaryPath + ".bak" : null;
+                    ReplaceWorkbook(temporaryPath, outputPath, backupPath);
+                }
+                else
+                    File.Move(temporaryPath, outputPath);
+                temporaryFileCreated = false;
+            }
+            finally
             {
-                throw new Exception($"Output file {outputPath} exists and could not be deleted");
+                if (temporaryFileCreated)
+                    DeleteTemporaryFile(temporaryPath);
+            }
+        } // !ToExcel()
+
+
+        private static void ReplaceWorkbook(string temporaryPath, string outputPath, string backupPath)
+        {
+            try
+            {
+                File.Replace(temporaryPath, outputPath, backupPath);
+            }
+            catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
+            {
+                if (backupPath != null)
+                    RecoverPreviousExport(outputPath, backupPath, error);
+                throw;
+            }
+            if (backupPath != null)
+                DeleteTemporaryFile(backupPath);
+        }
+
+
+        private static void RecoverPreviousExport(string outputPath, string backupPath, Exception error)
+        {
+            // ReplaceFileW error 1177 can leave the original under the backup name.
+            if (!File.Exists(backupPath))
                 return;
+            try
+            {
+                if (!File.Exists(outputPath))
+                {
+                    File.Move(backupPath, outputPath);
+                    return;
+                }
             }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+            throw new IOException($"Excel replacement failed. The previous export is preserved at '{backupPath}'.", error);
+        }
 
-            // create/ open  Excel file
-            ExcelPackage pck = new ExcelPackage(new FileInfo(outputPath));
+
+        private static void DeleteTemporaryFile(string path)
+        {
+            // Cleanup must not hide the export error if the temporary file becomes inaccessible.
+            try { File.Delete(path); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
 
 
+        private static void WriteWorkbook(InvoiceDescriptor descriptor, ExcelPackage pck)
+        {
             ExcelWorksheet positionWorksheet = pck.Workbook.Worksheets.Add("Positions");
 
             new ExcelCell(positionWorksheet, PosColumns.LINE_ITEM_NO, 1).setText("No").setBold().setBorderBottom();
@@ -101,7 +161,8 @@ namespace ZUGFeRD.Excel
             string cellForLineTotal = "";
 
             int i = 2;
-            foreach (TradeLineItem lineItem in descriptor.GetTradeLineItems())
+            var lineItems = descriptor.GetTradeLineItems();
+            foreach (TradeLineItem lineItem in lineItems)
             {
                 new ExcelCell(positionWorksheet, PosColumns.LINE_ITEM_NO, i).setText(lineItem.AssociatedDocument?.LineID);
 
@@ -166,10 +227,13 @@ namespace ZUGFeRD.Excel
             }
 
             i += 2;
-            ExcelCell cell = new ExcelCell(positionWorksheet, PosColumns.LINE_TOTAL_AMOUNT, i).setFormula($"=sum({PosColumns.LINE_TOTAL_AMOUNT}2:{PosColumns.LINE_TOTAL_AMOUNT}{i - 3})").setBold(true).setColor(ExcelColors.Green).formatWithDecimals();
-            cellForLineTotal = cell.getCellAddress();
+            if (lineItems.Count > 0)
+            {
+                ExcelCell cell = new ExcelCell(positionWorksheet, PosColumns.LINE_TOTAL_AMOUNT, i).setFormula($"=sum({PosColumns.LINE_TOTAL_AMOUNT}2:{PosColumns.LINE_TOTAL_AMOUNT}{i - 3})").setBold(true).setColor(ExcelColors.Green).formatWithDecimals();
+                cellForLineTotal = cell.getCellAddress();
 
-            new ExcelCell(positionWorksheet, PosColumns.TRADE_ALLOWANCE_CHARGE_TOTAL, i).setFormula($"=sum({PosColumns.TRADE_ALLOWANCE_CHARGE_TOTAL}{2}:{PosColumns.TRADE_ALLOWANCE_CHARGE_TOTAL}{i - 3})").setBold(true).setColor(ExcelColors.Green).formatWithDecimals();
+                new ExcelCell(positionWorksheet, PosColumns.TRADE_ALLOWANCE_CHARGE_TOTAL, i).setFormula($"=sum({PosColumns.TRADE_ALLOWANCE_CHARGE_TOTAL}{2}:{PosColumns.TRADE_ALLOWANCE_CHARGE_TOTAL}{i - 3})").setBold(true).setColor(ExcelColors.Green).formatWithDecimals();
+            }
 
             positionWorksheet.Cells[positionWorksheet.Dimension.Address].AutoFilter = true;
             positionWorksheet.View.FreezePanes(2, 1);
@@ -211,16 +275,17 @@ namespace ZUGFeRD.Excel
                 i += 1;
 
                 new ExcelCell(headWorksheet, HeadColumns.DESCRIPTION, i).setText("Tax percent");
-                new ExcelCell(headWorksheet, HeadColumns.VALUE, i).setValue(tac.Tax.Percent, "0.00");
+                new ExcelCell(headWorksheet, HeadColumns.VALUE, i).setValue(tac.Tax?.Percent, "0.00");
 
                 i += 1;
             }
 
             // analysis of allowance charges
-            string calculation = "=";
-            foreach (string cellName in cellsForAllowanceChargesPerVAT) { calculation += cellName + "+"; }
-            calculation = calculation.Substring(0, calculation.Length - 1);
-            new ExcelCell(headWorksheet, cellForAllowanceAnalysis).setFormula(calculation).formatWithDecimals().setColor(ExcelColors.Green);
+            if (cellsForAllowanceChargesPerVAT.Count > 0)
+            {
+                new ExcelCell(headWorksheet, cellForAllowanceAnalysis)
+                    .setFormula("=" + string.Join("+", cellsForAllowanceChargesPerVAT)).formatWithDecimals().setColor(ExcelColors.Green);
+            }
 
             i += 1;
 
@@ -250,13 +315,11 @@ namespace ZUGFeRD.Excel
             }
 
             // analysis of taxes
-            calculation = "=";
-            foreach (string cellName in cellsForTaxes)
+            if (cellsForTaxes.Count > 0)
             {
-                calculation += cellName + "+";
+                new ExcelCell(headWorksheet, cellForTaxAnalysis)
+                    .setFormula("=" + string.Join("+", cellsForTaxes)).formatWithDecimals().setColor(ExcelColors.Green);
             }
-            calculation = calculation.Substring(0, calculation.Length - 1);
-            new ExcelCell(headWorksheet, cellForTaxAnalysis).setFormula(calculation).formatWithDecimals().setColor(ExcelColors.Green);
 
             i += 1;
             new ExcelCell(headWorksheet, HeadColumns.DESCRIPTION, i).setText("Totals").setBold().joinColumns("B").setAlignCenter();
@@ -264,35 +327,56 @@ namespace ZUGFeRD.Excel
             i += 1;
             new ExcelCell(headWorksheet, HeadColumns.DESCRIPTION, i).setText("Line total amount");
             new ExcelCell(headWorksheet, HeadColumns.VALUE, i).setValue(descriptor.LineTotalAmount, "0.00");
-            string cellForLineTotalAmount = new ExcelCell(headWorksheet, HeadColumns.ANALYSIS, i).setFormula(String.Format("={0}", cellForLineTotal)).formatWithDecimals().setColor(ExcelColors.Green).getCellAddress();
+            var lineAnalysisTotal = new ExcelCell(headWorksheet, HeadColumns.ANALYSIS, i);
+            if (cellForLineTotal.Length > 0)
+            {
+                lineAnalysisTotal.setFormula("=" + cellForLineTotal).formatWithDecimals().setColor(ExcelColors.Green);
+            }
 
             i += 1;
             new ExcelCell(headWorksheet, HeadColumns.DESCRIPTION, i).setText("Charge total amount");
-            new ExcelCell(headWorksheet, HeadColumns.VALUE, i).setValue(descriptor.ChargeTotalAmount.Value, "0.00");
+            new ExcelCell(headWorksheet, HeadColumns.VALUE, i).setValue(descriptor.ChargeTotalAmount, "0.00");
 
             i += 1;
             new ExcelCell(headWorksheet, HeadColumns.DESCRIPTION, i).setText("Allowance total amount");
-            new ExcelCell(headWorksheet, HeadColumns.VALUE, i).setValue(descriptor.AllowanceTotalAmount.Value, "0.00");
-            string cellForAllowanceTotal = new ExcelCell(headWorksheet, HeadColumns.ANALYSIS, i).setFormula(String.Format("={0}", cellForAllowanceAnalysis)).formatWithDecimals().setColor(ExcelColors.Green).getCellAddress();
+            new ExcelCell(headWorksheet, HeadColumns.VALUE, i).setValue(descriptor.AllowanceTotalAmount, "0.00");
+            var allowanceAnalysisTotal = new ExcelCell(headWorksheet, HeadColumns.ANALYSIS, i);
+            if (cellForAllowanceAnalysis.Length > 0)
+            {
+                allowanceAnalysisTotal.setFormula("=" + cellForAllowanceAnalysis).formatWithDecimals().setColor(ExcelColors.Green);
+            }
+            string cellForAllowanceTotal = allowanceAnalysisTotal.getCellAddress();
 
             i += 1;
             new ExcelCell(headWorksheet, HeadColumns.DESCRIPTION, i).setText("Tax basis amount");
-            new ExcelCell(headWorksheet, HeadColumns.VALUE, i).setValue(descriptor.TaxBasisAmount.Value, "0.00");
-            string cellForTaxBasisAmount = new ExcelCell(headWorksheet, HeadColumns.ANALYSIS, i).setFormula(String.Format("={0}+{1}", cellForLineTotalAmount, cellForAllowanceTotal)).formatWithDecimals().setColor(ExcelColors.Green).getCellAddress();
+            new ExcelCell(headWorksheet, HeadColumns.VALUE, i).setValue(descriptor.TaxBasisAmount, "0.00");
+            var taxBasisAnalysisTotal = new ExcelCell(headWorksheet, HeadColumns.ANALYSIS, i);
+            if (cellForLineTotal.Length > 0)
+            {
+                taxBasisAnalysisTotal.setFormula($"={lineAnalysisTotal.getCellAddress()}+{cellForAllowanceTotal}").formatWithDecimals().setColor(ExcelColors.Green);
+            }
 
             i += 1;
             new ExcelCell(headWorksheet, HeadColumns.DESCRIPTION, i).setText("Tax total amount");
             new ExcelCell(headWorksheet, HeadColumns.VALUE, i).setValue(descriptor.TaxTotalAmount, "0.00");
-            string cellForTaxTotalAmount = new ExcelCell(headWorksheet, HeadColumns.ANALYSIS, i).setFormula(String.Format("={0}", cellForTaxAnalysis)).formatWithDecimals().setColor(ExcelColors.Green).getCellAddress();
+            var taxAnalysisTotal = new ExcelCell(headWorksheet, HeadColumns.ANALYSIS, i);
+            if (cellForTaxAnalysis.Length > 0)
+            {
+                taxAnalysisTotal.setFormula("=" + cellForTaxAnalysis).formatWithDecimals().setColor(ExcelColors.Green);
+            }
+            string cellForTaxTotalAmount = taxAnalysisTotal.getCellAddress();
 
             i += 1;
             new ExcelCell(headWorksheet, HeadColumns.DESCRIPTION, i).setText("Grand total amount");
             new ExcelCell(headWorksheet, HeadColumns.VALUE, i).setValue(descriptor.GrandTotalAmount, "0.00");
-            new ExcelCell(headWorksheet, HeadColumns.ANALYSIS, i).setFormula(String.Format("={0}+{1}", cellForTaxBasisAmount, cellForTaxTotalAmount)).formatWithDecimals().setColor(ExcelColors.Green).getCellAddress();
+            if (cellForLineTotal.Length > 0 && cellForTaxAnalysis.Length > 0)
+            {
+                new ExcelCell(headWorksheet, HeadColumns.ANALYSIS, i)
+                    .setFormula($"={taxBasisAnalysisTotal.getCellAddress()}+{cellForTaxTotalAmount}").formatWithDecimals().setColor(ExcelColors.Green);
+            }
 
             headWorksheet.Cells[headWorksheet.Dimension.Address].AutoFitColumns();
 
-            pck.Save();
-        } // !ToExcel()
+        } // !WriteWorkbook()
     }
 }

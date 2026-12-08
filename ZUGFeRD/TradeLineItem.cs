@@ -395,6 +395,13 @@ namespace ZUGFeRD
         public TradeLineItem AddTradeAllowance(CurrencyCodes currency, decimal? basisAmount, decimal actualAmount,
                                                string reason, AllowanceReasonCodes? reasonCode = null)
         {
+            return AddTradeAllowance((CurrencyCodes?)currency, basisAmount, actualAmount, reason, reasonCode);
+        }
+
+
+        internal TradeLineItem AddTradeAllowance(CurrencyCodes? currency, decimal? basisAmount, decimal actualAmount,
+                                               string reason, AllowanceReasonCodes? reasonCode = null)
+        {
             this.TradeAllowanceCharges.Add(new TradeAllowance()
             {
                 Currency = currency,
@@ -418,6 +425,13 @@ namespace ZUGFeRD
         /// <param name="reason">Reason for the surcharge</param>
         /// <param name="reasonCode">Optional reason code for the surcharge</param>
         public TradeLineItem AddTradeCharge(CurrencyCodes currency, decimal? basisAmount, decimal actualAmount,
+                                            string reason, ChargeReasonCodes? reasonCode = null)
+        {
+            return AddTradeCharge((CurrencyCodes?)currency, basisAmount, actualAmount, reason, reasonCode);
+        }
+
+
+        internal TradeLineItem AddTradeCharge(CurrencyCodes? currency, decimal? basisAmount, decimal actualAmount,
                                             string reason, ChargeReasonCodes? reasonCode = null)
         {
             this.TradeAllowanceCharges.Add(new TradeCharge()
@@ -446,6 +460,13 @@ namespace ZUGFeRD
         public TradeLineItem AddTradeAllowance(CurrencyCodes currency, decimal? basisAmount, decimal actualAmount,
                                                decimal? allowancePercentage, string reason, AllowanceReasonCodes? reasonCode = null)
         {
+            return AddTradeAllowance((CurrencyCodes?)currency, basisAmount, actualAmount, allowancePercentage, reason, reasonCode);
+        }
+
+
+        internal TradeLineItem AddTradeAllowance(CurrencyCodes? currency, decimal? basisAmount, decimal actualAmount,
+                                               decimal? allowancePercentage, string reason, AllowanceReasonCodes? reasonCode = null)
+        {
             this.TradeAllowanceCharges.Add(new TradeAllowance()
             {
                 Currency = currency,
@@ -471,6 +492,13 @@ namespace ZUGFeRD
         /// <param name="reason">Reason for the surcharge</param>
         /// <param name="reasonCode">Reason code for the surcharge</param>
         public TradeLineItem AddTradeCharge(CurrencyCodes currency, decimal? basisAmount, decimal actualAmount,
+                                            decimal? chargePercentage, string reason, ChargeReasonCodes? reasonCode = null)
+        {
+            return AddTradeCharge((CurrencyCodes?)currency, basisAmount, actualAmount, chargePercentage, reason, reasonCode);
+        }
+
+
+        internal TradeLineItem AddTradeCharge(CurrencyCodes? currency, decimal? basisAmount, decimal actualAmount,
                                             decimal? chargePercentage, string reason, ChargeReasonCodes? reasonCode = null)
         {
             this.TradeAllowanceCharges.Add(new TradeCharge()
@@ -520,6 +548,14 @@ namespace ZUGFeRD
                                                         string reason,
                                                         AllowanceReasonCodes? reasonCode = null)
         {
+            return AddSpecifiedTradeAllowance((CurrencyCodes?)currency, basisAmount, actualAmount, reason, reasonCode);
+        }
+
+
+        internal TradeLineItem AddSpecifiedTradeAllowance(CurrencyCodes? currency, decimal? basisAmount, decimal actualAmount,
+                                                        string reason,
+                                                        AllowanceReasonCodes? reasonCode = null)
+        {
             this.SpecifiedTradeAllowanceCharges.Add(new TradeAllowance()
             {                
                 Currency = currency,
@@ -541,6 +577,14 @@ namespace ZUGFeRD
         /// <param name="reason">Reason for the surcharge</param>
         /// <param name="reasonCode">Optional reason code for the surcharge</param>
         public TradeLineItem AddSpecifiedTradeCharge(CurrencyCodes currency, decimal? basisAmount, decimal actualAmount,
+                                                     string reason,
+                                                     ChargeReasonCodes? reasonCode = null)
+        {
+            return AddSpecifiedTradeCharge((CurrencyCodes?)currency, basisAmount, actualAmount, reason, reasonCode);
+        }
+
+
+        internal TradeLineItem AddSpecifiedTradeCharge(CurrencyCodes? currency, decimal? basisAmount, decimal actualAmount,
                                                      string reason,
                                                      ChargeReasonCodes? reasonCode = null)
         {
@@ -569,6 +613,14 @@ namespace ZUGFeRD
                                                         decimal? chargePercentage, string reason,
                                                         AllowanceReasonCodes? reasonCode = null)
         {
+            return AddSpecifiedTradeAllowance((CurrencyCodes?)currency, basisAmount, actualAmount, chargePercentage, reason, reasonCode);
+        }
+
+
+        internal TradeLineItem AddSpecifiedTradeAllowance(CurrencyCodes? currency, decimal? basisAmount, decimal actualAmount,
+                                                        decimal? chargePercentage, string reason,
+                                                        AllowanceReasonCodes? reasonCode = null)
+        {
             this.SpecifiedTradeAllowanceCharges.Add(new TradeAllowance()
             {
                 Currency = currency,
@@ -592,6 +644,14 @@ namespace ZUGFeRD
         /// <param name="reason">Reason for the surcharge</param>
         /// <param name="reasonCode">Optional reason code for the surcharge</param>
         public TradeLineItem AddSpecifiedTradeCharge(CurrencyCodes currency, decimal? basisAmount, decimal actualAmount,
+                                                     decimal? chargePercentage, string reason,
+                                                     ChargeReasonCodes? reasonCode = null)
+        {
+            return AddSpecifiedTradeCharge((CurrencyCodes?)currency, basisAmount, actualAmount, chargePercentage, reason, reasonCode);
+        }
+
+
+        internal TradeLineItem AddSpecifiedTradeCharge(CurrencyCodes? currency, decimal? basisAmount, decimal actualAmount,
                                                      decimal? chargePercentage, string reason,
                                                      ChargeReasonCodes? reasonCode = null)
         {

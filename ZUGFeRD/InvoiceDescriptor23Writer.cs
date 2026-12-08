@@ -125,7 +125,7 @@ namespace ZUGFeRD
 
                 // BR-DE-17
                 if (!new[] { InvoiceType.PartialInvoice, InvoiceType.Invoice, InvoiceType.Correction, InvoiceType.SelfBilledInvoice, InvoiceType.CreditNote,
-                             InvoiceType.PartialConstructionInvoice, InvoiceType.PartialFinalConstructionInvoice, InvoiceType.FinalConstructionInvoice}.Contains(descriptor.Type))
+                             InvoiceType.PartialConstructionInvoice, InvoiceType.PartialFinalConstructionInvoice, InvoiceType.FinalConstructionInvoice}.Contains(descriptor.Type.Value))
                 {
                     if (throwExceptions) { throw new UnsupportedException("Invoice type (BT-3) does not match requirements of BR-DE-17"); }
                     return false;
