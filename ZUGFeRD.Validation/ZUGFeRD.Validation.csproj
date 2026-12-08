@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <PackageId>ZeugIT.ZUGFeRD.Validation</PackageId>
+    <Version>2.0.0-preview.1</Version>
+    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <Authors>zugferd-dotnet Contributors</Authors>
+    <RepositoryUrl>https://github.com/zeug-it/zugferd-dotnet</RepositoryUrl>
+    <PackageProjectUrl>https://github.com/zeug-it/zugferd-dotnet</PackageProjectUrl>
+    <Description>Official Factur-X 1.09.2 Schematron validation for original CII XML.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="SaxonCS-HE" Version="13.0.0" />
+    <PackageReference Include="AngleSharp" Version="1.5.2" />
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.13" />
+    <PackageReference Include="System.Security.Cryptography.Xml" Version="10.0.13" />
+    <ProjectReference Include="../ZUGFeRD/ZUGFeRD.csproj" />
+    <None Include="README.md" Pack="true" PackagePath="/" />
+    <None Include="../LICENSE.txt" Pack="true" PackagePath="/" />
+    <EmbeddedResource Include="../documentation/zugferd252de/Schema/*/_XSLT*/*.xslt;../documentation/zugferd252de/Schema/*/_XSLT*/*_codedb.xml" LogicalName="Rules.%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

@@ -8,4 +8,6 @@
     <Project Path="ZUGFeRD.Excel.Test/ZUGFeRD.Excel.Test.csproj" />
     <Project Path="ZUGFeRD.Render.Test/ZUGFeRD.Render.Test.csproj" />
     <Project Path="ZUGFeRD.Render.Demo/ZUGFeRD.Render.Demo.csproj" />
+    <Project Path="ZUGFeRD.Validation/ZUGFeRD.Validation.csproj" />
+    <Project Path="ZUGFeRD.Validation.Test/ZUGFeRD.Validation.Test.csproj" />
 </Solution>
