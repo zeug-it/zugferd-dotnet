@@ -148,20 +148,36 @@ namespace ZUGFeRD.Test
         }
 
         [TestMethod]
-        public void Unsupported252UblPreservesDestination()
+        [DataRow(Profile.Comfort, ZUGFeRDFormats.UBL)]
+        [DataRow(Profile.XRechnung1, ZUGFeRDFormats.CII)]
+        public void Unsupported252TargetPreservesDestination(Profile profile, ZUGFeRDFormats format)
         {
             InvoiceDescriptor invoice = new InvoiceProvider().CreateInvoice();
             using MemoryStream stream = new MemoryStream(new byte[] { 1, 2, 3 });
-            Assert.ThrowsExactly<UnsupportedException>(() => invoice.Save(stream, ZUGFeRDVersion.Version252, Profile.Comfort, ZUGFeRDFormats.UBL));
+            Assert.ThrowsExactly<UnsupportedException>(() => invoice.Save(stream, ZUGFeRDVersion.Version252, profile, format));
             CollectionAssert.AreEqual(new byte[] { 1, 2, 3 }, stream.ToArray());
             string path = Path.GetTempFileName();
             try
             {
                 File.WriteAllText(path, "original");
-                Assert.ThrowsExactly<UnsupportedException>(() => invoice.Save(path, ZUGFeRDVersion.Version252, Profile.Comfort, ZUGFeRDFormats.UBL));
+                Assert.ThrowsExactly<UnsupportedException>(() => invoice.Save(path, ZUGFeRDVersion.Version252, profile, format));
                 Assert.AreEqual("original", File.ReadAllText(path));
             }
             finally { File.Delete(path); }
+        }
+
+        [TestMethod]
+        public void HistoricTargetStillSupportsXRechnung1()
+        {
+            InvoiceDescriptor invoice = new InvoiceProvider().CreateInvoice();
+            using MemoryStream stream = new MemoryStream();
+            invoice.Save(stream, ZUGFeRDVersion.Version23, Profile.XRechnung1);
+            XmlDocument document = new XmlDocument();
+            document.Load(stream);
+            XmlNamespaceManager ns = new XmlNamespaceManager(document.NameTable);
+            ns.AddNamespace("ram", Ram);
+            Assert.AreEqual("urn:cen.eu:en16931:2017#compliant#urn:xoev-de:kosit:standard:xrechnung_1.2",
+                document.SelectSingleNode("//ram:GuidelineSpecifiedDocumentContextParameter/ram:ID", ns)!.InnerText);
         }
 
         [TestMethod]
