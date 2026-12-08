@@ -20,6 +20,7 @@ using System.Globalization;
 using System.Reflection;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Xml.Linq;
 
 namespace ZUGFeRD.Test
 {
@@ -347,6 +348,43 @@ namespace ZUGFeRD.Test
         {
             InvoiceDescriptor desc = _LoadCii(line: "<ram:SpecifiedLineTradeDelivery><ram:BilledQuantity unitCode=\"" + code + "\">1</ram:BilledQuantity></ram:SpecifiedLineTradeDelivery>");
             Assert.AreEqual(expected, desc.TradeLineItems.Single().UnitCode);
+        }
+
+
+        [TestMethod]
+        public void RepairedCii1CurrencyIsUsedForInheritedAllowanceAmounts()
+        {
+            InvoiceDescriptor desc = new InvoiceProvider().CreateInvoice();
+            desc.AddTradeAllowance(100m, CurrencyCodes.EUR, 5m, "Inherited currency", TaxTypes.VAT, TaxCategoryCodes.S, 19m);
+            desc.TradeLineItems.First().AddTradeAllowance(CurrencyCodes.EUR, 100m, 5m, "Inherited currency");
+            using MemoryStream original = new MemoryStream();
+            desc.Save(original, ZUGFeRDVersion.Version1, Profile.Extended);
+            string xml = Encoding.UTF8.GetString(original.ToArray())
+                .Replace("<ram:InvoiceCurrencyCode>EUR</ram:InvoiceCurrencyCode>", "<ram:InvoiceCurrencyCode>ZZZ</ram:InvoiceCurrencyCode>", StringComparison.Ordinal)
+                .Replace(" currencyID=\"EUR\"", "", StringComparison.Ordinal);
+            InvoiceDescriptor loaded = _LoadFromString(xml);
+            Assert.IsNull(loaded.Currency);
+            Assert.IsNull(loaded.GetTradeAllowances().Single().Currency);
+            Assert.IsNull(loaded.TradeLineItems.First().GetTradeAllowances().Single().Currency);
+            loaded.Currency = CurrencyCodes.CHF;
+            loaded.AddTradeCharge(100m, CurrencyCodes.USD, 5m, "Explicit currency", TaxTypes.VAT, TaxCategoryCodes.S, 19m);
+            loaded.TradeLineItems.First().AddTradeCharge(CurrencyCodes.USD, 100m, 5m, "Explicit currency");
+            using MemoryStream repaired = new MemoryStream();
+            loaded.Save(repaired, ZUGFeRDVersion.Version1, Profile.Extended);
+            repaired.Position = 0;
+            XDocument document = XDocument.Load(repaired);
+            XNamespace ram = "urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:12";
+            List<XElement> groups = document.Descendants().Where(e =>
+                (e.Name == ram + "SpecifiedTradeAllowanceCharge" || e.Name == ram + "AppliedTradeAllowanceCharge") &&
+                e.Element(ram + "Reason") != null).ToList();
+            Assert.HasCount(4, groups);
+            foreach (XElement group in groups)
+            {
+                string expected = group.Element(ram + "Reason")!.Value == "Explicit currency" ? "USD" : "CHF";
+                List<XElement> amounts = group.Elements().Where(e => e.Name == ram + "BasisAmount" || e.Name == ram + "ActualAmount").ToList();
+                Assert.HasCount(2, amounts);
+                Assert.IsTrue(amounts.All(a => (string?)a.Attribute("currencyID") == expected), group.ToString());
+            }
         }
 
 
