@@ -20,6 +20,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Xml;
 
@@ -71,6 +72,13 @@ namespace ZUGFeRD
         /// </summary>
         protected static bool _ValidateProfile(InvoiceDescriptor descriptor, ZUGFeRDVersion version, bool throwExceptions)
         {
+            string error = InvoiceValidator._MandatoryCodeErrors(descriptor).FirstOrDefault();
+            if (error != null)
+            {
+                if (throwExceptions) { throw new MissingDataException(error); }
+                return false;
+            }
+
             if (throwExceptions)
             {
                 _ = descriptor.Profile.EnumToString(version); // throws UnsupportedException when the version has no such profile

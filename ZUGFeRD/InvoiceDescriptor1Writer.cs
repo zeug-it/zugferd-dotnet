@@ -555,12 +555,12 @@ namespace ZUGFeRD
                         if (tradeAllowanceCharge.BasisAmount.HasValue)
                         {
                             _Writer.WriteStartElement("ram", "BasisAmount", Profile.Extended);
-                            _Writer.WriteAttributeString("currencyID", tradeAllowanceCharge.Currency.EnumToString());
+                            _Writer.WriteAttributeString("currencyID", (tradeAllowanceCharge.Currency ?? _Descriptor.Currency).EnumToString());
                             _Writer.WriteValue(_formatDecimal(tradeAllowanceCharge.BasisAmount.Value, 4));
                             _Writer.WriteEndElement();
                         }
                         _Writer.WriteStartElement("ram", "ActualAmount", Profile.Comfort | Profile.Extended);
-                        _Writer.WriteAttributeString("currencyID", tradeAllowanceCharge.Currency.EnumToString());
+                        _Writer.WriteAttributeString("currencyID", (tradeAllowanceCharge.Currency ?? _Descriptor.Currency).EnumToString());
                         _Writer.WriteValue(_formatDecimal(tradeAllowanceCharge.ActualAmount, 4));
                         _Writer.WriteEndElement();
 
@@ -718,13 +718,13 @@ namespace ZUGFeRD
             if (tradeAllowanceCharge.BasisAmount.HasValue)
             {
                 _Writer.WriteStartElement("ram", "BasisAmount", Profile.Extended);
-                _Writer.WriteAttributeString("currencyID", tradeAllowanceCharge.Currency.EnumToString());
+                _Writer.WriteAttributeString("currencyID", (tradeAllowanceCharge.Currency ?? _Descriptor.Currency).EnumToString());
                 _Writer.WriteValue(_formatDecimal(tradeAllowanceCharge.BasisAmount.Value));
                 _Writer.WriteEndElement();
             }
 
             _Writer.WriteStartElement("ram", "ActualAmount", Profile.Comfort | Profile.Extended);
-            _Writer.WriteAttributeString("currencyID", tradeAllowanceCharge.Currency.EnumToString());
+            _Writer.WriteAttributeString("currencyID", (tradeAllowanceCharge.Currency ?? _Descriptor.Currency).EnumToString());
             _Writer.WriteValue(_formatDecimal(tradeAllowanceCharge.ActualAmount, 2));
             _Writer.WriteEndElement();
 

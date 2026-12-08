@@ -51,7 +51,7 @@ namespace ZUGFeRD
 
             this._Descriptor = descriptor;
             this._Writer = new ProfileAwareXmlTextWriter(stream, descriptor.Profile, options?.AutomaticallyCleanInvalidCharacters ?? false);
-            bool isInvoice = _IsInvoiceAccordingToUBLSpecification(this._Descriptor.Type);
+            bool isInvoice = _IsInvoiceAccordingToUBLSpecification(this._Descriptor.Type.Value);
 
             Dictionary<string, string> namespaces = new Dictionary<string, string>()
             {

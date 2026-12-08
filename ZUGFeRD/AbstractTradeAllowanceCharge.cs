@@ -64,9 +64,9 @@ namespace ZUGFeRD
         public decimal? BasisAmount { get; internal set; }
 
         /// <summary>
-        /// Currency that is used for representing BasisAmount and ActualAmount
+        /// Currency that is used for representing BasisAmount and ActualAmount; null when unknown.
         /// </summary>
-        public CurrencyCodes Currency { get; internal set; }
+        public CurrencyCodes? Currency { get; internal set; }
 
         /// <summary>
         /// The amount of the discount / surcharge or discount without VAT
