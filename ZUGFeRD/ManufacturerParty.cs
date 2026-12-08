@@ -16,6 +16,7 @@
  * specific language governing permissions and limitations
  * under the License.
  */
+using System;
 using System.Collections.Generic;
 
 namespace ZUGFeRD
@@ -23,6 +24,11 @@ namespace ZUGFeRD
     /// <summary>Manufacturer details for ZUGFeRD 2.5.2 EXTENDED (BG-X-93).</summary>
     public class ManufacturerParty : Party
     {
+        internal bool HasPostalAddress => Country.HasValue ||
+            !String.IsNullOrWhiteSpace(Postcode) || !String.IsNullOrWhiteSpace(Street) ||
+            !String.IsNullOrWhiteSpace(Street2) || !String.IsNullOrWhiteSpace(AddressLine3) ||
+            !String.IsNullOrWhiteSpace(City) || !String.IsNullOrWhiteSpace(CountrySubdivisionName);
+
         /// <summary>Further identifiers, following the inherited first ID.</summary>
         public List<GlobalID> AdditionalIDs { get; } = new List<GlobalID>();
         /// <summary>Further global identifiers, following the inherited first GlobalID.</summary>

@@ -2019,8 +2019,6 @@ namespace ZUGFeRD
             ManufacturerParty manufacturer = partyType == PartyTypes.ManufacturerTradeParty ? party as ManufacturerParty : null;
             if (manufacturer != null)
             {
-                if (manufacturer.TaxRegistrations.Count > 2)
-                    throw new ArgumentException("A manufacturer permits at most two tax registrations.", nameof(party));
                 _writeManufacturerID(writer, "ID", manufacturer.ID);
                 foreach (GlobalID id in manufacturer.AdditionalIDs) _writeManufacturerID(writer, "ID", id);
                 _writeManufacturerID(writer, "GlobalID", manufacturer.GlobalID);
@@ -2054,8 +2052,7 @@ namespace ZUGFeRD
             }
             else _writeOptionalContact(writer, "ram", "DefinedTradeContact", contact, PROFILE_COMFORT_EXTENDED_XRECHNUNG);
 
-            bool hasManufacturerAddress = partyType != PartyTypes.ManufacturerTradeParty || party.Country.HasValue ||
-                new[] { party.Postcode, party.Street, party.Street2, party.AddressLine3, party.City, party.CountrySubdivisionName }.Any(value => !String.IsNullOrWhiteSpace(value));
+            bool hasManufacturerAddress = partyType != PartyTypes.ManufacturerTradeParty || manufacturer?.HasPostalAddress == true;
             if (hasManufacturerAddress && ((this._Descriptor.Profile == Profile.Extended) || partyType.In(PartyTypes.BuyerTradeParty, PartyTypes.SellerTradeParty, PartyTypes.SellerTaxRepresentativeTradeParty, PartyTypes.BuyerTaxRepresentativeTradeParty, PartyTypes.ShipToTradeParty, PartyTypes.ShipToTradeParty, PartyTypes.UltimateShipToTradeParty, PartyTypes.SalesAgentTradeParty)))
             {
                 writer.WriteStartElement("ram", "PostalTradeAddress");

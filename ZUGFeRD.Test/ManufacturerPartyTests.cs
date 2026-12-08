@@ -41,15 +41,45 @@ namespace ZUGFeRD.Test
             """;
 
         [TestMethod]
-        public void RejectMoreThanTwoManufacturerTaxRegistrations()
+        [DataRow("tax registrations")]
+        [DataRow("postcode")]
+        [DataRow("street")]
+        [DataRow("street2")]
+        [DataRow("line3")]
+        [DataRow("city")]
+        [DataRow("subdivision")]
+        public void InvalidManufacturerIsRejectedBeforeWriting(string invalidField)
         {
             var invoice = new InvoiceProvider().CreateInvoice();
             var party = new ManufacturerParty { Name = "Maker" };
-            for (int i = 0; i < 3; i++)
-                party.TaxRegistrations.Add(new TaxRegistration { No = "tax" + i, SchemeID = TaxRegistrationSchemeID.FC });
+            switch (invalidField)
+            {
+                case "tax registrations":
+                    for (int i = 0; i < 3; i++)
+                        party.TaxRegistrations.Add(new TaxRegistration { No = "tax" + i, SchemeID = TaxRegistrationSchemeID.FC });
+                    break;
+                case "postcode": party.Postcode = "12345"; break;
+                case "street": party.Street = "Factory"; break;
+                case "street2": party.Street2 = "Building 2"; break;
+                case "line3": party.AddressLine3 = "Gate 3"; break;
+                case "city": party.City = "Berlin"; break;
+                case "subdivision": party.CountrySubdivisionName = "Berlin"; break;
+            }
             invoice.TradeLineItems[0].Manufacturer = party;
             using var stream = new MemoryStream();
-            Assert.ThrowsExactly<ArgumentException>(() => invoice.Save(stream, ZUGFeRDVersion.Version23, Profile.Extended));
+            byte[] marker = new byte[] { 1, 2, 3 };
+            stream.Write(marker);
+            stream.Position = 0;
+            Assert.ThrowsExactly<MissingDataException>(() => invoice.Save(stream, ZUGFeRDVersion.Version252, Profile.Extended));
+            CollectionAssert.AreEqual(marker, stream.ToArray());
+            string path = Path.GetTempFileName();
+            try
+            {
+                File.WriteAllBytes(path, marker);
+                Assert.ThrowsExactly<MissingDataException>(() => invoice.Save(path, ZUGFeRDVersion.Version252, Profile.Extended));
+                CollectionAssert.AreEqual(marker, File.ReadAllBytes(path));
+            }
+            finally { File.Delete(path); }
         }
 
         [TestMethod]
@@ -61,7 +91,7 @@ namespace ZUGFeRD.Test
         {
             var invoice = new InvoiceProvider().CreateInvoice();
             using var seed = new MemoryStream();
-            invoice.Save(seed, ZUGFeRDVersion.Version23, Profile.Extended);
+            invoice.Save(seed, ZUGFeRDVersion.Version252, Profile.Extended);
             var document = new XmlDocument();
             document.Load(seed);
             var ns = new XmlNamespaceManager(document.NameTable);
@@ -99,7 +129,7 @@ namespace ZUGFeRD.Test
                 manufacturer.SelectSingleNode("/ram:ManufacturerTradeParty/ram:Name", ns)!.InnerText = "Renamed maker";
             }
             using var output = new MemoryStream();
-            loaded.Save(output, ZUGFeRDVersion.Version23, Profile.Extended);
+            loaded.Save(output, ZUGFeRDVersion.Version252, Profile.Extended);
             var actual = new XmlDocument();
             actual.Load(output);
             Assert.IsEmpty(_ValidateAgainstSchema(actual, schema));

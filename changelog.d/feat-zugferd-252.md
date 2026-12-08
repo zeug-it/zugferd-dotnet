@@ -7,3 +7,5 @@
 - Writer tests validate ordinary output for all six supported invoice profiles against the bundled 2.5.2 schemas and verify new fields stay in EXTENDED. Unchanged historic debtor-BIC input and default/`Version23` exports retain older-schema coverage. UBL and PDF output for `Version252` fail before modifying the destination; those formats remain outside this change.
 
 Validation scope: these tests establish sample readability and XSD compatibility. `InvoiceValidator` checks monetary totals; it does not execute the bundled 2.5.2 Schematron or establish full business-rule compliance (issues #31/#32). The package's EN16931 Schematron retains mixed BR/FX/CII/PEPPOL rule identifiers; BR-Z-08 now includes its lower tolerance boundary (`<=`). No unrelated validator behavior was changed.
+
+Manufacturer parties now retain repeated identifiers, role, contacts (including contact type), electronic address and VAT/local tax registrations when loading and saving ZUGFeRD 2.5.2 EXTENDED invoices. `TradeLineItem.Manufacturer` uses the new `ManufacturerParty` type; inherited identifiers remain the first values and additional identifiers are editable lists.

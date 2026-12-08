@@ -96,6 +96,27 @@ namespace ZUGFeRD
                 return false;
             }
 
+            if (_Version == ZUGFeRDVersion.Version252 && descriptor.Profile == Profile.Extended)
+            {
+                foreach (ManufacturerParty manufacturer in descriptor.GetTradeLineItems().Select(line => line.Manufacturer).Where(party => party != null))
+                {
+                    string error = null;
+                    if (manufacturer.TaxRegistrations.Count > 2)
+                    {
+                        error = "A manufacturer permits at most two tax registrations.";
+                    }
+                    else if (manufacturer.HasPostalAddress && !manufacturer.Country.HasValue)
+                    {
+                        error = "A manufacturer postal address requires a country.";
+                    }
+                    if (error != null)
+                    {
+                        if (throwExceptions) { throw new MissingDataException(error); }
+                        return false;
+                    }
+                }
+            }
+
             if (descriptor.Profile != Profile.Extended) // check tax types, only extended profile allows tax types other than vat
             {
                 if (!descriptor.GetTradeLineItems().All(l => !l.TaxType.HasValue || l.TaxType.Equals(TaxTypes.VAT)))

@@ -116,7 +116,7 @@ namespace ZUGFeRD.Test
         {
             InvoiceDescriptor invoice = new InvoiceProvider().CreateInvoice();
             invoice.FinancialAdjustments.Add(new FinancialAdjustment { Reason = "Adjustment", ActualAmount = 1m });
-            invoice.TradeLineItems[0].Manufacturer = new Party { Name = "Manufacturer" };
+            invoice.TradeLineItems[0].Manufacturer = new ManufacturerParty { Name = "Manufacturer" };
             invoice.AddDebitorFinancialAccount("DE02120300000000202051", "BYLADEM1001");
             invoice.DebitorBankAccounts.Last().Name = "Account holder";
             using MemoryStream stream = new MemoryStream();
