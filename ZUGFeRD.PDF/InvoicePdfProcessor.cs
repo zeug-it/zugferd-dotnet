@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Licensed to the Apache Software Foundation (ASF) under one
  * or more contributor license agreements.  See the NOTICE file
  * distributed with this work for additional information
@@ -62,6 +62,25 @@ namespace ZUGFeRD.PDF
         /// memory-limited process if that matters.
         /// </summary>
         public static long MaxDecodedPdfSize { get; set; } = 100L * 1024 * 1024;
+
+
+        /// <summary>Embeds Version252 CII in an independently verified PDF/A-3 source without converting pages or fonts.</summary>
+        /// <remarks>
+        /// Source and destination must be distinct streams.
+        /// The verifier must independently check the complete PDF/A-3b requirements. Source and staged output
+        /// are verified before writing. Rejection, validation errors and cancellation before the final write leave
+        /// the destination unchanged. Success replaces the entire contents of a seekable destination; a nonseekable
+        /// destination must be empty. Final destination I/O errors are not transactional. Only flat EmbeddedFiles
+        /// name trees and unambiguous known invoice attachments are supported; forms, signatures, PDF/UA claims,
+        /// legacy ZUGFeRD XMP schemas and files associated outside the catalog are rejected.
+        /// PDF/A validation does not validate the invoice XML or its agreement with the visible invoice.
+        /// </remarks>
+        public static Task SaveToPdfA3Async(Stream targetPdfStream, ZUGFeRDVersion version, Profile profile,
+            ZUGFeRDFormats format, Stream pdfSourceStream, InvoiceDescriptor descriptor, IPdfA3Verifier verifier,
+            CancellationToken cancellationToken = default(CancellationToken))
+        {
+            return PdfA3InvoiceSaver.SaveAsync(targetPdfStream, version, profile, format, pdfSourceStream, descriptor, verifier, cancellationToken);
+        }
 
 
         public static async Task<InvoiceDescriptor> LoadFromPdfAsync(Stream pdfStream)
