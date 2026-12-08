@@ -47,7 +47,7 @@ namespace ZUGFeRD.PDF
 
             if (version == ZUGFeRDVersion.Version252)
             {
-                throw new UnsupportedException("PDF output for ZUGFeRD 2.5.2 is not supported.");
+                throw new UnsupportedException("PDF output for ZUGFeRD 2.5.2 requires the opt-in SaveToPdfA3Async preservation API and an independent PDF/A verifier.");
             }
 
             string invoiceFilename = _DetermineFilenameBasedOnVersionAndProfile(version, profile);

@@ -11,7 +11,7 @@ C# library for reading and writing ZUGFeRD, Factur-X and XRechnung invoice XML. 
 | ZUGFeRD 1.0 | Basic, Comfort, Extended | Same profiles via `Version1` |
 | ZUGFeRD 2.0 | Minimum, Basic WL, Basic, EN 16931, Extended | Same profile selections via `Version20`. The tested scenarios validate against the bundled 2.0 and 2.0.1 XSDs. |
 | ZUGFeRD 2.1/2.1.1, 2.2, 2.3 and Factur-X 1.0.x | Samples of the five shared profiles read via a common CII reader | `Version23` writes the shared CII form for Minimum, Basic WL, Basic, EN 16931 and Extended. `Version23` retains its historic schema output. |
-| ZUGFeRD 2.5.2 / Factur-X 1.09.2 | All 61 bundled CII XML examples read via the common reader. Shared guideline IDs do not identify the patch version. | Use `Version252` explicitly for CII output; Extended adds financial adjustments, manufacturers and debtor account name/BIC. UBL and PDF output with this target are unsupported. |
+| ZUGFeRD 2.5.2 / Factur-X 1.09.2 | All 61 bundled CII XML examples read via the common reader. Shared guideline IDs do not identify the patch version. | Use `Version252` explicitly for CII output; Extended adds financial adjustments, manufacturers and debtor account name/BIC. UBL output is unsupported. For PDF output use the opt-in [verified PDF/A-3 preservation path](docs/pdfa-preservation.md) with an already conforming source. |
 | XRechnung CII | Recognizes guideline IDs for 1.2, 2.0–2.3 and 3.0. The 3.0 extension can return `Profile.Unknown`. | `Version23` with `XRechnung1` emits the 1.2 ID. With `XRechnung`, it emits the 3.0 ID on current dates. |
 | UBL | Invoice and CreditNote input, with partial field coverage. The profile comes from `cbc:CustomizationID`: XRechnung IDs give `Profile.XRechnung`, the Peppol BIS ID gives `Profile.Comfort`, other IDs give `Profile.Unknown`. | Use `Version23`, `Profile.XRechnung` and `ZUGFeRDFormats.UBL`. |
 
@@ -19,7 +19,7 @@ For ZUGFeRD 2.x and Factur-X, choose `Profile.Comfort` for EN 16931. Minimum and
 
 Selected ZUGFeRD 2.4 / Factur-X 1.08 samples also load through the shared reader. The library has no dedicated writer for that release.
 
-A successful read or write can still lose fields or produce invalid output. Check production XML against the target schema and business rules. In particular, the PDF output needs independent PDF/A validation. The [audit backlog](https://github.com/zeug-it/zugferd-dotnet/issues/77) tracks known problems.
+A successful read or write can still lose fields or produce invalid output. Check production XML against the target schema and business rules; the optional [Schematron validation module](ZUGFeRD.Validation/README.md) provides the bundled business-rule checks. In particular, the PDF output needs independent PDF/A validation. The [audit backlog](https://github.com/zeug-it/zugferd-dotnet/issues/77) tracks known problems.
 
 ## Installation
 
@@ -68,6 +68,8 @@ Console.WriteLine($"{fromXml.InvoiceNo} | {fromXml.Profile} | {fromXml.GrandTota
 ```
 
 ## Embed and read invoice XML in a PDF
+
+For `Version252`, use [verified PDF/A-3 preservation](docs/pdfa-preservation.md) through `SaveToPdfA3Async` with an explicit independent verifier. The older PDF methods shown below retain their existing behavior.
 
 Add `using ZUGFeRD.PDF;` with the imports above. Continue with the same invoice and supply `visual-invoice.pdf` containing its human-readable representation. The saver imports the source pages and attaches `factur-x.xml`. For ZUGFeRD 1.0, select `Version1` to attach `ZUGFeRD-invoice.xml`.
 
