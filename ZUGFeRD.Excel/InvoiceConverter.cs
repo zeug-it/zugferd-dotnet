@@ -82,18 +82,7 @@ namespace ZUGFeRD.Excel
                 {
                     string backupPath = System.Runtime.InteropServices.RuntimeInformation.IsOSPlatform(
                         System.Runtime.InteropServices.OSPlatform.Windows) ? temporaryPath + ".bak" : null;
-                    try
-                    {
-                        File.Replace(temporaryPath, outputPath, backupPath);
-                    }
-                    catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
-                    {
-                        if (backupPath != null)
-                            RecoverPreviousExport(outputPath, backupPath, error);
-                        throw;
-                    }
-                    if (backupPath != null)
-                        DeleteTemporaryFile(backupPath);
+                    ReplaceWorkbook(temporaryPath, outputPath, backupPath);
                 }
                 else
                     File.Move(temporaryPath, outputPath);
@@ -105,6 +94,23 @@ namespace ZUGFeRD.Excel
                     DeleteTemporaryFile(temporaryPath);
             }
         } // !ToExcel()
+
+
+        private static void ReplaceWorkbook(string temporaryPath, string outputPath, string backupPath)
+        {
+            try
+            {
+                File.Replace(temporaryPath, outputPath, backupPath);
+            }
+            catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
+            {
+                if (backupPath != null)
+                    RecoverPreviousExport(outputPath, backupPath, error);
+                throw;
+            }
+            if (backupPath != null)
+                DeleteTemporaryFile(backupPath);
+        }
 
 
         private static void RecoverPreviousExport(string outputPath, string backupPath, Exception error)

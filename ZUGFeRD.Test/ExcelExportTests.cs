@@ -55,7 +55,7 @@ namespace ZUGFeRD.Test
                     var error = Assert.ThrowsExactly<System.Reflection.TargetInvocationException>(() =>
                         recover.Invoke(null, new object[] { output, backup, new IOException("replacement failed") }));
                     Assert.IsInstanceOfType<IOException>(error.InnerException);
-                    StringAssert.Contains(error.InnerException.Message, backup);
+                    Assert.Contains(backup, error.InnerException.Message);
                     Assert.AreEqual("original", File.ReadAllText(backup));
                     Assert.AreEqual("concurrent output", File.ReadAllText(output));
                 }
@@ -65,6 +65,92 @@ namespace ZUGFeRD.Test
                     Assert.AreEqual("original", File.ReadAllText(output));
                     Assert.IsFalse(File.Exists(backup));
                 }
+            }
+            finally { Directory.Delete(directory, true); }
+        }
+
+        [TestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
+        public void RecoveryHandlesAbsentBackupAndBlockedDestination(bool backupExists)
+        {
+            string directory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+            string output = Path.Combine(directory, "invoice.xlsx");
+            string backup = Path.Combine(directory, "original.bak");
+            Directory.CreateDirectory(output);
+            if (backupExists)
+                File.WriteAllText(backup, "original");
+            try
+            {
+                var recover = typeof(InvoiceConverter).GetMethod("RecoverPreviousExport",
+                    System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+                Assert.IsNotNull(recover);
+                if (backupExists)
+                {
+                    var error = Assert.ThrowsExactly<System.Reflection.TargetInvocationException>(() =>
+                        recover.Invoke(null, new object[] { output, backup, new IOException("replacement failed") }));
+                    Assert.IsInstanceOfType<IOException>(error.InnerException);
+                    Assert.Contains(backup, error.InnerException.Message);
+                    Assert.AreEqual("original", File.ReadAllText(backup));
+                }
+                else
+                    recover.Invoke(null, new object[] { output, backup, new IOException("replacement failed") });
+                Assert.IsTrue(Directory.Exists(output));
+            }
+            finally { Directory.Delete(directory, true); }
+        }
+
+        [TestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
+        public void BackupReplacementPublishesOrPreservesPreviousFile(bool replacementExists)
+        {
+            string directory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+            string output = Path.Combine(directory, "invoice.xlsx");
+            string staged = Path.Combine(directory, "staged.xlsx");
+            string backup = Path.Combine(directory, "original.bak");
+            File.WriteAllText(output, "original");
+            if (replacementExists)
+                File.WriteAllText(staged, "replacement");
+            try
+            {
+                var replace = typeof(InvoiceConverter).GetMethod("ReplaceWorkbook",
+                    System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+                Assert.IsNotNull(replace);
+                if (replacementExists)
+                {
+                    replace.Invoke(null, new object[] { staged, output, backup });
+                    Assert.AreEqual("replacement", File.ReadAllText(output));
+                }
+                else
+                {
+                    var error = Assert.ThrowsExactly<System.Reflection.TargetInvocationException>(() =>
+                        replace.Invoke(null, new object[] { staged, output, backup }));
+                    Assert.IsInstanceOfType<IOException>(error.InnerException);
+                    Assert.AreEqual("original", File.ReadAllText(output));
+                }
+                Assert.IsFalse(File.Exists(backup));
+            }
+            finally { Directory.Delete(directory, true); }
+        }
+
+        [TestMethod]
+        public void TemporaryCleanupFailureDoesNotRemoveDestination()
+        {
+            string directory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+            string output = Path.Combine(directory, "sentinel");
+            File.WriteAllText(output, "keep");
+            try
+            {
+                var cleanup = typeof(InvoiceConverter).GetMethod("DeleteTemporaryFile",
+                    System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+                Assert.IsNotNull(cleanup);
+                // A directory at the owned temporary name cannot be deleted with File.Delete.
+                cleanup.Invoke(null, new object[] { directory });
+                Assert.AreEqual("keep", File.ReadAllText(output));
             }
             finally { Directory.Delete(directory, true); }
         }
