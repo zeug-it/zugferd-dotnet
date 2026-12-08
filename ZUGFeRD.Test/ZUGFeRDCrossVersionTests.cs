@@ -519,8 +519,15 @@ namespace ZUGFeRD.Test
         public void UBLAvailability()
         {
             InvoiceDescriptor desc = this._InvoiceProvider.CreateInvoice();
-            MemoryStream ms = new MemoryStream();
+            using var ms = new MemoryStream();
             desc.Save(ms, ZUGFeRDVersion.Version23, Profile.XRechnung, ZUGFeRDFormats.UBL);
+
+            ms.Position = 0;
+            var invoice = XElement.Load(ms);
+            XNamespace ubl = "urn:oasis:names:specification:ubl:schema:xsd:Invoice-2";
+            XNamespace cbc = "urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2";
+            Assert.AreEqual(ubl + "Invoice", invoice.Name);
+            Assert.AreEqual(desc.InvoiceNo, (string?)invoice.Element(cbc + "ID"));
         } // !UBLAvailability()
 
 

@@ -104,13 +104,20 @@ namespace ZUGFeRD.PDF.Test
             string sourcePath = @"..\..\..\dummy.pdf";
             sourcePath = _makeSurePathIsCrossPlatformCompatible(sourcePath);
 
-            string targetPath = @"output.pdf";
-            targetPath = _makeSurePathIsCrossPlatformCompatible(targetPath);
-            
-            InvoiceDescriptor descriptor = new InvoiceProvider().CreateInvoice();
-            await InvoicePdfProcessor.SaveToPdfAsync(targetPath, ZUGFeRDVersion.Version23, Profile.Comfort, ZUGFeRDFormats.CII, sourcePath, descriptor);
+            string targetPath = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+            try
+            {
+                InvoiceDescriptor descriptor = new InvoiceProvider().CreateInvoice();
+                await InvoicePdfProcessor.SaveToPdfAsync(targetPath, ZUGFeRDVersion.Version23, Profile.Comfort, ZUGFeRDFormats.CII, sourcePath, descriptor);
 
-            /* how to test? */
+                var embedded = await InvoicePdfProcessor.LoadFromPdfAsync(targetPath);
+                Assert.AreEqual(descriptor.InvoiceNo, embedded.InvoiceNo);
+                Assert.AreEqual(Profile.Comfort, embedded.Profile);
+            }
+            finally
+            {
+                File.Delete(targetPath);
+            }
         } // !BasicSaveExampleFile()
 
 
@@ -265,18 +272,18 @@ namespace ZUGFeRD.PDF.Test
             string sourcePath = @"..\..\..\dummy.pdf";
             sourcePath = _makeSurePathIsCrossPlatformCompatible(sourcePath);                        
 
-            string targetPath = @"output.pdf";
-            targetPath = _makeSurePathIsCrossPlatformCompatible(targetPath);
-            
             InvoiceDescriptor descriptor = new InvoiceProvider().CreateInvoice();
 
-            MemoryStream targetStream = new MemoryStream();
+            using var targetStream = new MemoryStream();
             using (FileStream sourceStream = new FileStream(sourcePath, FileMode.Open, FileAccess.Read))
             {                
                 await InvoicePdfProcessor.SaveToPdfAsync(targetStream, ZUGFeRDVersion.Version23, Profile.Comfort, ZUGFeRDFormats.CII, sourceStream, descriptor);
             }
 
-            /* how to test? */
+            targetStream.Position = 0;
+            var embedded = await InvoicePdfProcessor.LoadFromPdfAsync(targetStream);
+            Assert.AreEqual(descriptor.InvoiceNo, embedded.InvoiceNo);
+            Assert.AreEqual(Profile.Comfort, embedded.Profile);
         } // !BasicSaveExampleAsStream()
 
 
@@ -450,13 +457,32 @@ namespace ZUGFeRD.PDF.Test
             sourcePath = _makeSurePathIsCrossPlatformCompatible(sourcePath);
             
             InvoiceDescriptor descriptor = new InvoiceProvider().CreateInvoice();
-            MemoryStream targetStream = new MemoryStream();
+            using var targetStream = new MemoryStream();
             using (FileStream sourceStream = new FileStream(sourcePath, FileMode.Open, FileAccess.Read))
             {
                 await InvoicePdfProcessor.SaveToPdfAsync(targetStream, ZUGFeRDVersion.Version23, Profile.Extended, ZUGFeRDFormats.CII, sourceStream, descriptor);
             }
 
-            // no exception shall be thrown here, even if the source PDF is missing the BaseFont entry in its font definitions. The save process should be able to handle this gracefully and embed the necessary fonts as needed.
+            targetStream.Position = 0;
+            using var saved = PdfReader.Open(targetStream, PdfDocumentOpenMode.Import);
+            using var source = PdfReader.Open(sourcePath, PdfDocumentOpenMode.Import);
+            Assert.AreEqual(source.PageCount, saved.PageCount);
+            // On page two, /F5 is a Type 3 font without BaseFont; /g4C is one of its glyphs.
+            static byte[] ReadGlyph(PdfPage page)
+            {
+                var font = page.Resources.Elements.GetDictionary("/Font")?.Elements.GetDictionary("/F5");
+                Assert.IsNotNull(font);
+                Assert.AreEqual("/Type3", font.Elements.GetName("/Subtype"));
+                var glyph = font.Elements.GetDictionary("/CharProcs")?.Elements.GetDictionary("/g4C");
+                Assert.IsNotNull(glyph);
+                return glyph.Stream.UnfilteredValue;
+            }
+            CollectionAssert.AreEqual(ReadGlyph(source.Pages[1]), ReadGlyph(saved.Pages[1]));
+
+            targetStream.Position = 0;
+            var embedded = await InvoicePdfProcessor.LoadFromPdfAsync(targetStream);
+            Assert.AreEqual(descriptor.InvoiceNo, embedded.InvoiceNo);
+            Assert.AreEqual(Profile.Extended, embedded.Profile);
         } // !TestWithoutBasefont()
     }
 }
