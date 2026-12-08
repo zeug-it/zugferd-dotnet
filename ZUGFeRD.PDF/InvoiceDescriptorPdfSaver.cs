@@ -45,6 +45,11 @@ namespace ZUGFeRD.PDF
                 throw new ArgumentNullException(nameof(descriptor));
             }
 
+            if (version == ZUGFeRDVersion.Version252)
+            {
+                throw new UnsupportedException("PDF output for ZUGFeRD 2.5.2 is not supported.");
+            }
+
             string invoiceFilename = _DetermineFilenameBasedOnVersionAndProfile(version, profile);
 
             MemoryStream xmlSourceStream = new MemoryStream();

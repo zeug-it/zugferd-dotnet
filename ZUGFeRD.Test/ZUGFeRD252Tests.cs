@@ -97,7 +97,7 @@ namespace ZUGFeRD.Test
         {
             InvoiceDescriptor invoice = new InvoiceProvider().CreateInvoice();
             using MemoryStream stream = new MemoryStream();
-            invoice.Save(stream, ZUGFeRDVersion.Version23, profile);
+            invoice.Save(stream, ZUGFeRDVersion.Version252, profile);
             stream.Position = 0;
             XmlDocument document = new XmlDocument();
             document.Load(stream);
@@ -105,6 +105,63 @@ namespace ZUGFeRD.Test
             Assert.HasCount(0, document.GetElementsByTagName("SpecifiedFinancialAdjustment", Ram));
             Assert.HasCount(0, document.GetElementsByTagName("ManufacturerTradeParty", Ram));
             Assert.HasCount(0, document.GetElementsByTagName("PayerSpecifiedDebtorFinancialInstitution", Ram));
+        }
+
+        [TestMethod]
+        [DataRow(false, false)]
+        [DataRow(true, false)]
+        [DataRow(false, true)]
+        [DataRow(true, true)]
+        public void HistoricTargetOmits252Fields(bool defaultVersion, bool fileTarget)
+        {
+            InvoiceDescriptor invoice = new InvoiceProvider().CreateInvoice();
+            invoice.FinancialAdjustments.Add(new FinancialAdjustment { Reason = "Adjustment", ActualAmount = 1m });
+            invoice.TradeLineItems[0].Manufacturer = new Party { Name = "Manufacturer" };
+            invoice.AddDebitorFinancialAccount("DE02120300000000202051", "BYLADEM1001");
+            invoice.DebitorBankAccounts.Last().Name = "Account holder";
+            using MemoryStream stream = new MemoryStream();
+            if (fileTarget)
+            {
+                string path = Path.GetTempFileName();
+                try
+                {
+                    if (defaultVersion) { invoice.Save(path, profile: Profile.Extended); }
+                    else { invoice.Save(path, ZUGFeRDVersion.Version23, Profile.Extended); }
+                    stream.Write(File.ReadAllBytes(path));
+                    stream.Position = 0;
+                }
+                finally { File.Delete(path); }
+            }
+            else if (defaultVersion) { invoice.Save(stream, profile: Profile.Extended); }
+            else { invoice.Save(stream, ZUGFeRDVersion.Version23, Profile.Extended); }
+            XmlDocument document = new XmlDocument();
+            document.Load(stream);
+            foreach (string element in new[] { "SpecifiedFinancialAdjustment", "ManufacturerTradeParty", "PayerSpecifiedDebtorFinancialInstitution" })
+            {
+                Assert.HasCount(0, document.GetElementsByTagName(element, Ram));
+            }
+            XmlNamespaceManager ns = new XmlNamespaceManager(document.NameTable);
+            ns.AddNamespace("ram", Ram);
+            Assert.IsNull(document.SelectSingleNode("//ram:PayerPartyDebtorFinancialAccount/ram:AccountName", ns));
+            List<string> errors = _ValidateAgainstSchema(document, Path.Combine("..", "..", "..", "..", "documentation", "zugferd23de", "Schema", "4. Factur-X_1.07.2_EXTENDED", "Factur-X_1.07.2_EXTENDED.xsd"));
+            Assert.IsEmpty(errors, string.Join(Environment.NewLine, errors));
+        }
+
+        [TestMethod]
+        public void Unsupported252UblPreservesDestination()
+        {
+            InvoiceDescriptor invoice = new InvoiceProvider().CreateInvoice();
+            using MemoryStream stream = new MemoryStream(new byte[] { 1, 2, 3 });
+            Assert.ThrowsExactly<UnsupportedException>(() => invoice.Save(stream, ZUGFeRDVersion.Version252, Profile.Comfort, ZUGFeRDFormats.UBL));
+            CollectionAssert.AreEqual(new byte[] { 1, 2, 3 }, stream.ToArray());
+            string path = Path.GetTempFileName();
+            try
+            {
+                File.WriteAllText(path, "original");
+                Assert.ThrowsExactly<UnsupportedException>(() => invoice.Save(path, ZUGFeRDVersion.Version252, Profile.Comfort, ZUGFeRDFormats.UBL));
+                Assert.AreEqual("original", File.ReadAllText(path));
+            }
+            finally { File.Delete(path); }
         }
 
         [TestMethod]
@@ -131,7 +188,7 @@ namespace ZUGFeRD.Test
             invoice.DebitorBankAccounts.Last().Name = "Account holder";
             decimal? total = invoice.GrandTotalAmount;
             using MemoryStream stream = new MemoryStream();
-            invoice.Save(stream, ZUGFeRDVersion.Version23, profile);
+            invoice.Save(stream, ZUGFeRDVersion.Version252, profile);
             stream.Position = 0;
             XmlDocument document = new XmlDocument();
             document.Load(stream);

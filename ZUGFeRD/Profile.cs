@@ -179,6 +179,7 @@ namespace ZUGFeRD
                         default: return null;
                     }
                 case ZUGFeRDVersion.Version23:
+                case ZUGFeRDVersion.Version252:
                     switch (profile)
                     {
                         case Profile.Minimum: return "urn:factur-x.eu:1p0:minimum";

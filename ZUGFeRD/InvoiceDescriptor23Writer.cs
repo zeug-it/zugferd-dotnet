@@ -29,6 +29,13 @@ namespace ZUGFeRD
 {
     internal class InvoiceDescriptor23Writer : IInvoiceDescriptorWriter
     {
+        private readonly ZUGFeRDVersion _Version;
+
+        internal InvoiceDescriptor23Writer(ZUGFeRDVersion version = ZUGFeRDVersion.Version23)
+        {
+            _Version = version;
+        }
+
         // shortcut: the CII writer has no EReporting profile filters (it wrote a document without seller and lines);
         // EReporting is rejected until it is implemented against the Factur-X EREPORTING XSD.
         private const string EREPORTING_NOT_SUPPORTED = "Writing the EReporting profile is not supported.";
@@ -47,11 +54,16 @@ namespace ZUGFeRD
         /// <param name="options">Optional `InvoiceFormatOptions`</param>
         public override void Save(InvoiceDescriptor descriptor, Stream stream, ZUGFeRDFormats format = ZUGFeRDFormats.CII, InvoiceFormatOptions options = null)
         {
+            if (_Version == ZUGFeRDVersion.Version252 && format != ZUGFeRDFormats.CII)
+            {
+                throw new UnsupportedException("ZUGFeRD 2.5.2 output is supported only in CII format.");
+            }
+
             IInvoiceDescriptorWriter writer = null;
 
             if (format == ZUGFeRDFormats.CII)
             {
-                writer = new InvoiceDescriptor23CIIWriter();
+                writer = new InvoiceDescriptor23CIIWriter(_Version);
             }
             // UBL carries EN 16931 (Comfort, also the profile of Peppol UBL read back) and its XRechnung CIUS
             else if ((format == ZUGFeRDFormats.UBL) && ((descriptor.Profile == Profile.XRechnung) || (descriptor.Profile == Profile.Comfort)))
@@ -73,7 +85,7 @@ namespace ZUGFeRD
 
         internal override bool Validate(InvoiceDescriptor descriptor, bool throwExceptions = true)
         {
-            if (!_ValidateProfile(descriptor, ZUGFeRDVersion.Version23, throwExceptions))
+            if (!_ValidateProfile(descriptor, _Version, throwExceptions))
             {
                 return false;
             }

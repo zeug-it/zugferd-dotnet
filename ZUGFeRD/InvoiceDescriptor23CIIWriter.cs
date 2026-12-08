@@ -28,6 +28,7 @@ namespace ZUGFeRD
     internal class InvoiceDescriptor23CIIWriter : IInvoiceDescriptorWriter
     {
         private ProfileAwareXmlTextWriter _Writer;
+        private readonly ZUGFeRDVersion _Version;
 
 
         private readonly Profile PROFILE_COMFORT_EXTENDED_XRECHNUNG = Profile.Comfort | Profile.Extended | Profile.XRechnung1 | Profile.XRechnung;
@@ -35,8 +36,9 @@ namespace ZUGFeRD
 
 
 
-        internal InvoiceDescriptor23CIIWriter()
+        internal InvoiceDescriptor23CIIWriter(ZUGFeRDVersion version = ZUGFeRDVersion.Version23)
         {
+            _Version = version;
             _Namespaces = new Dictionary<string, string>
             {
                 { "rsm", "urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100" },
@@ -106,7 +108,7 @@ namespace ZUGFeRD
 
             _Writer.WriteStartElement("ram", "GuidelineSpecifiedDocumentContextParameter");
             //Gruppierung der Anwendungsempfehlungsinformationen
-            _Writer.WriteElementString("ram", "ID", this._Descriptor.Profile.EnumToString(ZUGFeRDVersion.Version23));
+            _Writer.WriteElementString("ram", "ID", this._Descriptor.Profile.EnumToString(_Version));
             _Writer.WriteEndElement(); // !ram:GuidelineSpecifiedDocumentContextParameter
             _Writer.WriteEndElement(); // !rsm:ExchangedDocumentContext
             #endregion
@@ -259,7 +261,10 @@ namespace ZUGFeRD
                     _Writer.WriteEndElement(); // !ram:OriginTradeCountry
                 }
 
-                _writeOptionalParty(_Writer, PartyTypes.ManufacturerTradeParty, tradeLineItem.Manufacturer, Profile.Extended);
+                if (_Version == ZUGFeRDVersion.Version252)
+                {
+                    _writeOptionalParty(_Writer, PartyTypes.ManufacturerTradeParty, tradeLineItem.Manufacturer, Profile.Extended);
+                }
 
                 if ((descriptor.Profile == Profile.Extended) && (tradeLineItem.IncludedReferencedProducts?.Any() == true)) // BG-X-1
                 {
@@ -1020,10 +1025,13 @@ namespace ZUGFeRD
                     // ZUGFeRD 2.5.2 adds AccountName and debtor BIC in Extended; ProprietaryID remains unsupported.
                     _Writer.WriteStartElement("ram", "PayerPartyDebtorFinancialAccount", ALL_PROFILES ^ Profile.Minimum);
                     _Writer.WriteElementString("ram", "IBANID", account.IBAN);
-                    _Writer.WriteOptionalElementString("ram", "AccountName", account.Name, Profile.Extended);
+                    if (_Version == ZUGFeRDVersion.Version252)
+                    {
+                        _Writer.WriteOptionalElementString("ram", "AccountName", account.Name, Profile.Extended);
+                    }
                     _Writer.WriteEndElement(); // !PayerPartyDebtorFinancialAccount
 
-                    if (!String.IsNullOrWhiteSpace(account.BIC))
+                    if (_Version == ZUGFeRDVersion.Version252 && !String.IsNullOrWhiteSpace(account.BIC))
                     {
                         _Writer.WriteStartElement("ram", "PayerSpecifiedDebtorFinancialInstitution", Profile.Extended);
                         _Writer.WriteElementString("ram", "BICID", account.BIC);
@@ -1275,7 +1283,7 @@ namespace ZUGFeRD
             _Writer.WriteEndElement(); // !ram:SpecifiedTradeSettlementMonetarySummation
             #endregion
 
-            if (this._Descriptor.Profile == Profile.Extended)
+            if (_Version == ZUGFeRDVersion.Version252 && this._Descriptor.Profile == Profile.Extended)
             {
                 foreach (FinancialAdjustment adjustment in this._Descriptor.FinancialAdjustments)
                 {

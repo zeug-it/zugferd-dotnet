@@ -40,7 +40,10 @@ namespace ZUGFeRD
         /// <summary>
         /// Version 2.3 - unified with french factur-x 1.0, supports XRechnung
         /// </summary>
-        Version23 = 230
+        Version23 = 230,
+
+        /// <summary>Version 2.5.2 / Factur-X 1.09.2 (CII output).</summary>
+        Version252 = 252
     }
 
 
@@ -67,6 +70,7 @@ namespace ZUGFeRD
                 case ZUGFeRDVersion.Version1: return "1.0";
                 case ZUGFeRDVersion.Version20: return "2.0";
                 case ZUGFeRDVersion.Version23: return "2.3";
+                case ZUGFeRDVersion.Version252: return "2.5.2";
                 default: return string.Empty;
             }
         } // !GetDottedVersion()
