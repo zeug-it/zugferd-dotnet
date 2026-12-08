@@ -30,6 +30,8 @@ namespace ZUGFeRD.PDF
             if (pdfSourceStream == null) throw new ArgumentNullException(nameof(pdfSourceStream));
             if (descriptor == null) throw new ArgumentNullException(nameof(descriptor));
             if (verifier == null) throw new ArgumentNullException(nameof(verifier));
+            if (ReferenceEquals(targetPdfStream, pdfSourceStream))
+                throw new ArgumentException("Source and destination must be distinct streams.", nameof(pdfSourceStream));
             if (!targetPdfStream.CanWrite) throw new ArgumentException("The destination must be writable.", nameof(targetPdfStream));
             if (version != ZUGFeRDVersion.Version252 || format != ZUGFeRDFormats.CII ||
                 !new[] { Profile.Minimum, Profile.BasicWL, Profile.Basic, Profile.Comfort, Profile.Extended, Profile.XRechnung }.Contains(profile))
@@ -172,7 +174,7 @@ namespace ZUGFeRD.PDF
             {
                 var oldEf = previousInvoice.Elements.GetDictionary("/EF");
                 var oldStreams = oldEf == null ? new int[0] : oldEf.Elements.Values.OfType<PdfReference>().Select(r => r.ObjectNumber).ToArray();
-                foreach (var support in preserved.Values.Select(Dictionary))
+                foreach (var support in preserved.Values.Concat(newAssociated.Elements.Cast<PdfItem>()).Select(Dictionary))
                 {
                     var supportEf = support.Elements.GetDictionary("/EF");
                     if (supportEf != null && supportEf.Elements.Values.OfType<PdfReference>().Any(r => oldStreams.Contains(r.ObjectNumber)))

@@ -135,6 +135,7 @@ public sealed class PdfA3PreservationTests
 
     [TestMethod]
     [DataRow("shared-stream", "shared")]
+    [DataRow("shared-af-only", "shared")]
     [DataRow("complex-tree", "flat")]
     [DataRow("pdfua", "conformance")]
     [DataRow("unknown-invoice", "metadata invoice")]
@@ -143,7 +144,13 @@ public sealed class PdfA3PreservationTests
         using var source = ModifyFixture(document =>
         {
             var catalog = document.Internals.Catalog;
-            if (kind == "shared-stream") AddSupport(document, true);
+            if (kind == "shared-stream" || kind == "shared-af-only") AddSupport(document, true);
+            if (kind == "shared-af-only")
+            {
+                var entries = catalog.Elements.GetDictionary("/Names")!.Elements.GetDictionary("/EmbeddedFiles")!.Elements.GetArray("/Names")!;
+                entries.Elements.RemoveAt(3);
+                entries.Elements.RemoveAt(2);
+            }
             if (kind == "complex-tree") catalog.Elements.GetDictionary("/Names")!.Elements.GetDictionary("/EmbeddedFiles")!.Elements["/Kids"] = new PdfArray();
             if (kind == "pdfua" || kind == "unknown-invoice")
             {
@@ -243,6 +250,20 @@ public sealed class PdfA3PreservationTests
             version, profile, format, source, new InvoiceProvider().CreateInvoice(), verifier));
         Assert.AreEqual(0, verifier.Calls);
         CollectionAssert.AreEqual(new byte[] { 4, 5 }, target.ToArray());
+    }
+
+    [TestMethod]
+    public async Task SameSourceAndDestinationIsRejectedWithoutMovingStream()
+    {
+        using var shared = new MemoryStream(File.ReadAllBytes(Fixture));
+        shared.Position = 7;
+        byte[] before = shared.ToArray();
+        var error = await Assert.ThrowsExceptionAsync<ArgumentException>(() => InvoicePdfProcessor.SaveToPdfA3Async(shared,
+            ZUGFeRDVersion.Version252, Profile.Basic, ZUGFeRDFormats.CII, shared,
+            new InvoiceProvider().CreateInvoice(), new ProbeVerifier(false)));
+        Assert.AreEqual("pdfSourceStream", error.ParamName);
+        Assert.AreEqual(7L, shared.Position);
+        CollectionAssert.AreEqual(before, shared.ToArray());
     }
 
     private sealed class SequenceVerifier : IPdfA3Verifier

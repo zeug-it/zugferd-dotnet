@@ -62,6 +62,7 @@ process deadlines do not impose an operating-system memory limit.
   signatures, PDF/UA claims, noncatalog associated files and attachment
   annotations are rejected before destination writes. This is intentionally a
   bounded preservation path, not an arbitrary PDF conversion service.
+- Source and destination must be distinct streams; passing the same stream is rejected before reading it.
 - Existing raw input size/decompression limits also apply. Source and output
   validation failures and cancellation before the final write leave the
   destination bytes and position unchanged. Success rewinds and truncates a

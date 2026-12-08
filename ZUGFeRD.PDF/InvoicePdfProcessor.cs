@@ -66,6 +66,7 @@ namespace ZUGFeRD.PDF
 
         /// <summary>Embeds Version252 CII in an independently verified PDF/A-3 source without converting pages or fonts.</summary>
         /// <remarks>
+        /// Source and destination must be distinct streams.
         /// The verifier must independently check the complete PDF/A-3b requirements. Source and staged output
         /// are verified before writing. Rejection, validation errors and cancellation before the final write leave
         /// the destination unchanged. Success replaces the entire contents of a seekable destination; a nonseekable
