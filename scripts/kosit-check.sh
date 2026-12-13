@@ -18,6 +18,7 @@
 # customLevel and rejects on it, while BR-CL-21/23 are lowered to warning. So the IDs are exactly the
 # causes of a rejection; warnings and information messages (e.g. BR-DE-TMP-32) are not tracked. A
 # rejected output without such a message is recorded as NO-SCENARIO (no scenario matched) or REJECTED.
+# A target output not written for an accepted source is MISSING[:exception type from _failures.txt].
 # XSD errors are tracked by their code (e.g. cvc-complex-type.2.4.a), not by element.
 #
 # Baseline line: <output name><TAB><rule IDs, comma-separated>, sorted. Compared per (output, rule ID):
@@ -70,10 +71,8 @@ GOLDEN_OUT="$work/golden" DOTNET_ROLL_FORWARD=${DOTNET_ROLL_FORWARD:-Major} \
 for t in $TARGETS; do
   find "$work/golden" -name "*_$t.xml" -exec sh -c 'cp "$@" "$0"' "$work/in" {} +
 done
-# the sources of the copied outputs
-ls "$work/in" | cut -d_ -f1 | sort -u | while read -r key; do
-  cp "$work/golden/${key}_source.xml" "$work/in/"
-done
+# all sources, so an accepted source without outputs is noticed
+find "$work/golden" -name '*_source.xml' -exec sh -c 'cp "$@" "$0"' "$work/in" {} +
 inputs=$(ls "$work/in" | wc -l | tr -d ' ')
 echo "validating $inputs files"
 
@@ -135,9 +134,13 @@ if [ "$statuses" -ne "$inputs" ] || [ -n "$unknown" ] || [ "$accepted_sources" -
   exit 1
 fi
 
-# findings of outputs whose source is accepted, one line per (output, rule ID)
-awk -v targets="$TARGETS" '
+# findings of outputs whose source is accepted, one line per (output, rule ID); a target output that
+# was not written is MISSING, with the exception type from _failures.txt if the test recorded one
+failures=$work/golden/_failures.txt
+[ -f "$failures" ] || failures=/dev/null
+awk -v targets="$TARGETS" -v failures="$failures" '
   BEGIN { n = split(targets, t, " "); for (i = 1; i <= n; i++) target[t[i]] = 1 }
+  FILENAME == failures { if ($2 == "load") loadfail[$1] = $3; else fail[$1] = $2; next }
   $1 == "S" { status[$2] = $3; next }
   { finding[NR] = $2 "\t" $3; owner[NR] = $2 }
   END {
@@ -145,8 +148,18 @@ awk -v targets="$TARGETS" '
       split(owner[i], p, "_"); key = p[1]; tgt = substr(owner[i], length(key) + 2)
       if ((tgt in target) && status[key "_source"] == "accept") print finding[i]
     }
+    for (s in status) {
+      if (status[s] != "accept" || s !~ /_source$/) continue
+      key = substr(s, 1, length(s) - 7)
+      for (tgt in target) {
+        o = key "_" tgt
+        if (o in status) continue
+        why = (key in loadfail) ? loadfail[key] : fail[o]
+        print o "\tMISSING" (why == "" ? "" : ":" why)
+      }
+    }
   }
-' "$work/parsed.txt" | LC_ALL=C sort -u >"$work/current-pairs.tsv"
+' "$failures" "$work/parsed.txt" | LC_ALL=C sort -u >"$work/current-pairs.tsv"
 
 summary=$work/summary.txt
 awk -v targets="$TARGETS" '
@@ -164,6 +177,7 @@ awk -v targets="$TARGETS" '
       out["accept"], out["reject"], skipped
   }
 ' "$work/parsed.txt" >"$summary"
+echo "golden test failures: $(wc -l <"$failures" | tr -d ' '); missing target outputs of accepted sources: $(grep -c "$(printf '\t')MISSING" "$work/current-pairs.tsv" || true)" >>"$summary"
 echo "findings (output, rule ID): $(wc -l <"$work/current-pairs.tsv" | tr -d ' ')" >>"$summary"
 
 if $update; then
@@ -195,7 +209,8 @@ if [ -s "$work/new.tsv" ]; then
   { echo; echo "new findings:"; cat "$work/new.tsv"; } >>"$summary"
   mkdir "$work/new-reports"
   cut -f1 "$work/new.tsv" | sort -u | while read -r name; do
-    cp "$work/out/$name-report.xml" "$work/new-reports/"
+    # a MISSING output has no report
+    [ ! -f "$work/out/$name-report.xml" ] || cp "$work/out/$name-report.xml" "$work/new-reports/"
   done
   echo "summary and reports: $work" >&2
   exit 1
