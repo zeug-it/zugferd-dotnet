@@ -19,7 +19,8 @@
 # customLevel and rejects on it, while BR-CL-21/23 are lowered to warning. So the IDs are exactly the
 # causes of a rejection; warnings and information messages (e.g. BR-DE-TMP-32) are not tracked. A
 # rejected output without such a message is recorded as NO-SCENARIO (no scenario matched) or REJECTED.
-# A target output not written for an accepted source is MISSING[:exception type from _failures.txt].
+# A target output not written for an accepted source is MISSING[:exception type from _failures.txt];
+# an *_XRechnung_* output whose matched scenario name lacks "XRechnung" is WRONG-SCENARIO.
 # XSD errors are tracked by their code (e.g. cvc-complex-type.2.4.a), not by element.
 #
 # Baseline line: <output name><TAB><rule IDs, comma-separated>, sorted. Compared per (output, rule ID):
@@ -112,6 +113,8 @@ find "$work/out" -name '*-report.xml' -exec awk '
       if (lvl == "error" && !(c in found)) { found[c] = 1; errors++; print "F", name, c }
     }
     if (status == "reject" && !errors) print "F", name, (noscenario ? "NO-SCENARIO" : "REJECTED")
+    # an XRechnung output that only matches a plain EN 16931 scenario skips the XRechnung rules
+    if (name ~ /_XRechnung_/ && !noscenario && scenario !~ /XRechnung/) print "F", name, "WRONG-SCENARIO"
   }
   function attr(tag, a,   v) {
     if (!match(tag, " " a "=\"[^\"]*\"")) return ""
@@ -120,7 +123,7 @@ find "$work/out" -name '*-report.xml' -exec awk '
   FNR == 1 {
     flush()
     name = FILENAME; sub(/.*\//, "", name); sub(/-report\.xml$/, "", name)
-    status = ""; noscenario = 0; nmsg = 0
+    status = ""; noscenario = 0; nmsg = 0; scenario = ""
     split("", custom); split("", msgcode); split("", msglevel)
   }
   {
@@ -135,6 +138,7 @@ find "$work/out" -name '*-report.xml' -exec awk '
       nmsg++; msgcode[nmsg] = attr(t, "code"); msglevel[nmsg] = attr(t, "level")
     }
     if (index($0, "<rep:noScenarioMatched")) noscenario = 1
+    if (match($0, /<rep:scenarioMatched><s:scenario><s:name>[^<]*/)) scenario = substr($0, RSTART + 41, RLENGTH - 41)
     if (index($0, "<rep:assessment><rep:accept")) status = "accept"
     if (index($0, "<rep:assessment><rep:reject")) status = "reject"
   }
