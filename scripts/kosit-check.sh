@@ -65,13 +65,18 @@ cleanup() {
 trap cleanup EXIT
 
 if command -v sha256sum >/dev/null 2>&1; then sha256="sha256sum"; else sha256="shasum -a 256"; fi
-for f in "$KOSIT_VALIDATOR $KOSIT_VALIDATOR_URL" "$KOSIT_CONFIG $KOSIT_CONFIG_URL"; do
+verify() { (cd "$KOSIT_DIR" && printf '%s  %s\n' "$2" "$1" | $sha256 -c -); }
+for f in "$KOSIT_VALIDATOR $KOSIT_VALIDATOR_URL $KOSIT_VALIDATOR_SHA256" "$KOSIT_CONFIG $KOSIT_CONFIG_URL $KOSIT_CONFIG_SHA256"; do
   set -- $f
-  [ -f "$KOSIT_DIR/$1" ] || curl -fsSL -o "$KOSIT_DIR/$1" "$2"
+  if [ ! -f "$KOSIT_DIR/$1" ]; then
+    # only a complete file with the pinned hash enters the cache
+    curl -fsSL --proto =https --proto-redir =https -o "$KOSIT_DIR/$1.part" "$2"
+    verify "$1.part" "$3"
+    mv "$KOSIT_DIR/$1.part" "$KOSIT_DIR/$1"
+  fi
+  # always checked, also for a cached file
+  verify "$1" "$3"
 done
-# always checked, also for a cached file
-(cd "$KOSIT_DIR" && printf '%s  %s\n%s  %s\n' \
-  "$KOSIT_VALIDATOR_SHA256" "$KOSIT_VALIDATOR" "$KOSIT_CONFIG_SHA256" "$KOSIT_CONFIG" | $sha256 -c -)
 (cd "$work/cfg" && unzip -q "$KOSIT_DIR/$KOSIT_CONFIG")
 
 echo "writing golden output"
