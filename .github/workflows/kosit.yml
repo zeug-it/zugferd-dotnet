@@ -54,7 +54,7 @@ jobs:
         with:
           name: kosit-new-findings
           path: |
-            ${{ runner.temp }}/kosit/summary.txt
-            ${{ runner.temp }}/kosit/new-reports/
+            ${{ runner.temp }}/kosit/kosit-check/summary.txt
+            ${{ runner.temp }}/kosit/kosit-check/new-reports/
           retention-days: 7
           if-no-files-found: ignore

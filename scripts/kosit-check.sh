@@ -6,7 +6,8 @@
 #   scripts/kosit-check.sh --update-baseline  rewrite the baseline from the current output
 #
 # Variables: JAVA (default java), KOSIT_DIR (download cache, default ~/.cache/kosit),
-# KOSIT_WORK (work directory, default a new temp directory). Needs dotnet, java, curl, unzip, awk.
+# KOSIT_WORK (the check works in $KOSIT_WORK/kosit-check and keeps it; default a new temp directory,
+# deleted on success). Needs dotnet, java, curl, unzip, awk.
 #
 # Gate: only outputs whose original (source) is accepted by the validator count; an output of an
 # input that KoSIT already rejects says nothing about the writer. The validator exit code is not
@@ -45,12 +46,23 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 baseline=$root/scripts/kosit-baseline.tsv
 JAVA=${JAVA:-java}
 KOSIT_DIR=${KOSIT_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/kosit}
-work=${KOSIT_WORK:-$(mktemp -d)}
-mkdir -p "$KOSIT_DIR" "$work"
-rm -rf "$work/golden" "$work/in" "$work/out" "$work/cfg" "$work/new-reports"
+if [ -n "${KOSIT_WORK:-}" ]; then
+  # only this subdirectory of KOSIT_WORK is ever deleted
+  work=$KOSIT_WORK/kosit-check; own=false
+  rm -rf "$work"; mkdir -p "$work"
+else
+  work=$(mktemp -d); own=true
+fi
+mkdir -p "$KOSIT_DIR"
 mkdir "$work/golden" "$work/in" "$work/out" "$work/cfg"
-# the golden output is ~0.5 GB; inputs are copies of it
-trap 'rm -rf "$work/golden" "$work/in"' EXIT
+cleanup() {
+  rc=$?
+  # the golden output is ~0.5 GB; inputs are copies of it
+  rm -rf "$work/golden" "$work/in"
+  if [ "$rc" -ne 0 ]; then echo "work directory kept: $work" >&2
+  elif $own; then rm -rf "$work"; fi
+}
+trap cleanup EXIT
 
 if command -v sha256sum >/dev/null 2>&1; then sha256="sha256sum"; else sha256="shasum -a 256"; fi
 for f in "$KOSIT_VALIDATOR $KOSIT_VALIDATOR_URL" "$KOSIT_CONFIG $KOSIT_CONFIG_URL"; do
@@ -212,6 +224,5 @@ if [ -s "$work/new.tsv" ]; then
     # a MISSING output has no report
     [ ! -f "$work/out/$name-report.xml" ] || cp "$work/out/$name-report.xml" "$work/new-reports/"
   done
-  echo "summary and reports: $work" >&2
   exit 1
 fi
