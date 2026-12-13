@@ -18,7 +18,7 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: true
 
 jobs:
   kosit:
@@ -39,15 +39,16 @@ jobs:
           path: ~/.nuget/packages
           key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj') }}
           restore-keys: nuget-${{ runner.os }}-
-      # The script checks the pinned SHA-256 of cached files on every run.
+      # Keyed by the script that pins the versions; it checks the SHA-256 of cached files on every run.
       - name: Cache KoSIT validator
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/kosit
-          key: kosit-1.6.3-2026-08-31
+          key: kosit-${{ hashFiles('scripts/kosit-check.sh') }}
       # Java 21 is preinstalled on ubuntu-latest.
       - name: KoSIT batch check
         run: JAVA="$JAVA_HOME_21_X64/bin/java" KOSIT_DIR="$HOME/.cache/kosit" KOSIT_WORK="$RUNNER_TEMP/kosit" sh scripts/kosit-check.sh
+      # test data only: summary, reports of new findings and the logs of the test and validator run
       - name: Upload new findings
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -56,5 +57,7 @@ jobs:
           path: |
             ${{ runner.temp }}/kosit/kosit-check/summary.txt
             ${{ runner.temp }}/kosit/kosit-check/new-reports/
+            ${{ runner.temp }}/kosit/kosit-check/validator.log
+            ${{ runner.temp }}/kosit/kosit-check/dotnet-test.log
           retention-days: 7
           if-no-files-found: ignore
