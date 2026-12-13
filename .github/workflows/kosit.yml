@@ -1,0 +1,60 @@
+name: KoSIT
+
+# Validates the XRechnung 3.0 / EN 16931 writer output with the KoSIT validator against
+# scripts/kosit-baseline.tsv (see scripts/kosit-check.sh). Not a required check yet.
+on:
+  pull_request:
+    branches: ["master"]
+    paths:
+      - "ZUGFeRD/**"
+      - "ZUGFeRD.Test/**"
+      - "demodata/**"
+      - "documentation/**"
+      - "scripts/kosit-*"
+      - ".github/workflows/kosit.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  kosit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 8.0.x
+      - name: Cache NuGet packages
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+      # The script checks the pinned SHA-256 of cached files on every run.
+      - name: Cache KoSIT validator
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/kosit
+          key: kosit-1.6.3-2026-08-31
+      # Java 21 is preinstalled on ubuntu-latest.
+      - name: KoSIT batch check
+        run: JAVA="$JAVA_HOME_21_X64/bin/java" KOSIT_DIR="$HOME/.cache/kosit" KOSIT_WORK="$RUNNER_TEMP/kosit" sh scripts/kosit-check.sh
+      - name: Upload new findings
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: kosit-new-findings
+          path: |
+            ${{ runner.temp }}/kosit/summary.txt
+            ${{ runner.temp }}/kosit/new-reports/
+          retention-days: 7
+          if-no-files-found: ignore
