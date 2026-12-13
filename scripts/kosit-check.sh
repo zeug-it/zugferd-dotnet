@@ -125,6 +125,16 @@ find "$work/out" -name '*-report.xml' -exec awk '
   END { flush() }
 ' {} + >"$work/parsed.txt"
 
+# an empty, truncated or reformatted report has no status line or no accept/reject status
+statuses=$(grep -c '^S ' "$work/parsed.txt" || true)
+unknown=$(awk '$1 == "S" && $3 != "accept" && $3 != "reject" { print $2 }' "$work/parsed.txt")
+accepted_sources=$(grep -c '^S [^ ]*_source accept$' "$work/parsed.txt" || true)
+if [ "$statuses" -ne "$inputs" ] || [ -n "$unknown" ] || [ "$accepted_sources" -eq 0 ]; then
+  echo "error: $statuses report statuses for $inputs inputs, $accepted_sources accepted sources" >&2
+  [ -z "$unknown" ] || { echo "reports without accept/reject:" >&2; echo "$unknown" | sed 's/^/  /' >&2; }
+  exit 1
+fi
+
 # findings of outputs whose source is accepted, one line per (output, rule ID)
 awk -v targets="$TARGETS" '
   BEGIN { n = split(targets, t, " "); for (i = 1; i <= n; i++) target[t[i]] = 1 }
