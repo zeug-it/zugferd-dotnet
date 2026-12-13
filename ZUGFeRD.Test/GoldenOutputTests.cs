@@ -27,7 +27,8 @@ namespace ZUGFeRD.Test
     /// <summary>
     /// Writes every invoice XML of demodata/ and documentation/ in every version, profile and format
     /// into the directory named by the environment variable GOLDEN_OUT, so two builds can be compared
-    /// with <c>diff -r</c>. Reported as inconclusive when GOLDEN_OUT is not set.
+    /// with <c>diff -r</c>. Each loadable input is copied alongside as <c>{key}_source.xml</c>.
+    /// Reported as inconclusive when GOLDEN_OUT is not set.
     /// </summary>
     [TestClass]
     public class GoldenOutputTests
@@ -63,6 +64,9 @@ namespace ZUGFeRD.Test
                     failures.Add($"{key} load {ex.GetType().Name}");
                     continue;
                 }
+
+                // the original next to its outputs, so an external validator can tell input from output defects
+                File.WriteAllBytes(Path.Combine(outDir, key + "_source.xml"), source);
 
                 foreach (ZUGFeRDVersion version in Enum.GetValues(typeof(ZUGFeRDVersion)))
                 {
