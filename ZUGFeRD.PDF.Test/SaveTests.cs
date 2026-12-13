@@ -39,7 +39,7 @@ namespace ZUGFeRD.PDF.Test
             var invoice = new InvoiceProvider().CreateInvoice();
             using var source = new MemoryStream();
             using var target = new MemoryStream(new byte[] { 1, 2, 3 });
-            var error = await Assert.ThrowsExceptionAsync<UnsupportedException>(() =>
+            var error = await Assert.ThrowsExactlyAsync<UnsupportedException>(() =>
                 InvoicePdfProcessor.SaveToPdfAsync(target, ZUGFeRDVersion.Version252, Profile.Comfort,
                     ZUGFeRDFormats.CII, source, invoice));
             StringAssert.Contains(error.Message, "2.5.2");
@@ -48,7 +48,7 @@ namespace ZUGFeRD.PDF.Test
             try
             {
                 File.WriteAllText(path, "original");
-                await Assert.ThrowsExceptionAsync<UnsupportedException>(() =>
+                await Assert.ThrowsExactlyAsync<UnsupportedException>(() =>
                     InvoicePdfProcessor.SaveToPdfAsync(path, ZUGFeRDVersion.Version252, Profile.Comfort,
                         ZUGFeRDFormats.CII, _makeSurePathIsCrossPlatformCompatible(@"..\..\..\dummy.pdf"), invoice));
                 Assert.AreEqual("original", File.ReadAllText(path));
@@ -63,7 +63,7 @@ namespace ZUGFeRD.PDF.Test
         {
             using var source = new MemoryStream();
             using var target = new MemoryStream();
-            var exception = await Assert.ThrowsExceptionAsync<ArgumentNullException>(() =>
+            var exception = await Assert.ThrowsExactlyAsync<ArgumentNullException>(() =>
                 InvoicePdfProcessor.SaveToPdfAsync(target, ZUGFeRDVersion.Version23, Profile.Comfort,
                     ZUGFeRDFormats.CII, missingSource ? null! : source, null!));
 
@@ -75,7 +75,7 @@ namespace ZUGFeRD.PDF.Test
         public async Task FileSaveNamesNullDescriptor()
         {
             string source = _makeSurePathIsCrossPlatformCompatible(@"..\..\..\dummy.pdf");
-            var exception = await Assert.ThrowsExceptionAsync<ArgumentNullException>(() =>
+            var exception = await Assert.ThrowsExactlyAsync<ArgumentNullException>(() =>
                 InvoicePdfProcessor.SaveToPdfAsync("unused.pdf", ZUGFeRDVersion.Version23, Profile.Comfort,
                     ZUGFeRDFormats.CII, source, null!));
 
@@ -318,7 +318,7 @@ namespace ZUGFeRD.PDF.Test
             targetPath = _makeSurePathIsCrossPlatformCompatible(targetPath);
 
             InvoiceDescriptor descriptor = new InvoiceProvider().CreateInvoice();
-            await Assert.ThrowsExceptionAsync<FileNotFoundException>(() => InvoicePdfProcessor.SaveToPdfAsync(targetPath, ZUGFeRDVersion.Version23, Profile.Comfort, ZUGFeRDFormats.CII, sourcePath, descriptor));
+            await Assert.ThrowsExactlyAsync<FileNotFoundException>(() => InvoicePdfProcessor.SaveToPdfAsync(targetPath, ZUGFeRDVersion.Version23, Profile.Comfort, ZUGFeRDFormats.CII, sourcePath, descriptor));
         } // !BasicSaveFromNonExistingPdfFile()
 
 
@@ -353,7 +353,7 @@ namespace ZUGFeRD.PDF.Test
             sourceStream.Position = 0;
 
             InvoiceDescriptor descriptor = new InvoiceProvider().CreateInvoice();
-            var ex = await Assert.ThrowsExceptionAsync<SaveFailedException>(() => InvoicePdfProcessor.SaveToPdfAsync(new MemoryStream(), ZUGFeRDVersion.Version23, Profile.Comfort, ZUGFeRDFormats.CII, sourceStream, descriptor));
+            var ex = await Assert.ThrowsExactlyAsync<SaveFailedException>(() => InvoicePdfProcessor.SaveToPdfAsync(new MemoryStream(), ZUGFeRDVersion.Version23, Profile.Comfort, ZUGFeRDFormats.CII, sourceStream, descriptor));
             StringAssert.Contains(ex.GetBaseException().Message, "password");
         } // !TestFileWithUserPasswordIsRejected()
 

@@ -45,7 +45,7 @@ namespace ZUGFeRD.PDF.Test
         {
             string path = @"doesnotexist.pdf";
             path = _makeSurePathIsCrossPlatformCompatible(path);
-            await Assert.ThrowsExceptionAsync<FileNotFoundException>(() => InvoicePdfProcessor.LoadFromPdfAsync(path));
+            await Assert.ThrowsExactlyAsync<FileNotFoundException>(() => InvoicePdfProcessor.LoadFromPdfAsync(path));
         } // !BasicLoadNonExistingFile()
 
 
@@ -69,7 +69,7 @@ namespace ZUGFeRD.PDF.Test
             path = _makeSurePathIsCrossPlatformCompatible(path);
 
             // encrypted streams cannot be checked for decompression bombs (and PDF/A-3 forbids encryption)
-            var ex = await Assert.ThrowsExceptionAsync<NotSupportedException>(async () => await InvoicePdfProcessor.LoadFromPdfAsync(path));
+            var ex = await Assert.ThrowsExactlyAsync<NotSupportedException>(async () => await InvoicePdfProcessor.LoadFromPdfAsync(path));
 
             Assert.AreEqual("Encrypted PDFs are not supported.", ex.Message);
         } // BasicLoadPdfFileWithPassword()
@@ -83,7 +83,7 @@ namespace ZUGFeRD.PDF.Test
             // PDFsharp would inflate the whole object stream while opening the document
             byte[] pdf = _CreatePdfWithObjectStream(InvoicePdfProcessor.MaxDecodedPdfSize + 1, flateLayers);
 
-            Assert.ThrowsException<InvalidDataException>(() => InvoicePdfProcessor.LoadFromPdf(new MemoryStream(pdf)));
+            Assert.ThrowsExactly<InvalidDataException>(() => InvoicePdfProcessor.LoadFromPdf(new MemoryStream(pdf)));
         } // !LoadPdfWithObjectStreamBombIsRejected()
 
 
@@ -94,7 +94,7 @@ namespace ZUGFeRD.PDF.Test
         {
             byte[] pdf = _CreatePdfWithObjectStream(InvoicePdfProcessor.MaxDecodedPdfSize + 1, 1, streamKeyword);
 
-            Assert.ThrowsException<InvalidDataException>(() => InvoicePdfProcessor.LoadFromPdf(new MemoryStream(pdf)));
+            Assert.ThrowsExactly<InvalidDataException>(() => InvoicePdfProcessor.LoadFromPdf(new MemoryStream(pdf)));
         } // !LoadPdfWithObjectStreamBombAfterWhiteSpaceIsRejected()
 
 
@@ -104,7 +104,7 @@ namespace ZUGFeRD.PDF.Test
             // [/AHx /FlateDecode]: the raw bytes start with hex digits, not with a zlib header
             byte[] pdf = _CreatePdfWithObjectStream(InvoicePdfProcessor.MaxDecodedPdfSize + 1, 1, asciiHex: true);
 
-            var ex = Assert.ThrowsException<NotSupportedException>(() => InvoicePdfProcessor.LoadFromPdf(new MemoryStream(pdf)));
+            var ex = Assert.ThrowsExactly<NotSupportedException>(() => InvoicePdfProcessor.LoadFromPdf(new MemoryStream(pdf)));
             Assert.AreEqual("PDFs with AHx filters are not supported.", ex.Message);
         } // !LoadPdfWithAsciiHexEncodedObjectStreamBombIsRejected()
 
@@ -126,7 +126,7 @@ namespace ZUGFeRD.PDF.Test
             }
             pdf.Write(new byte[] { 1, 0, 0, 0xFF, 0xFF }); // empty final block
 
-            var ex = Assert.ThrowsException<InvalidDataException>(() => InvoicePdfProcessor.LoadFromPdf(new MemoryStream(pdf.ToArray())));
+            var ex = Assert.ThrowsExactly<InvalidDataException>(() => InvoicePdfProcessor.LoadFromPdf(new MemoryStream(pdf.ToArray())));
             StringAssert.Contains(ex.Message, "read limit");
         } // !LoadPdfWithOverlappingZlibStreamsIsRejected()
 
@@ -210,7 +210,7 @@ namespace ZUGFeRD.PDF.Test
             // well-formed XML padded with whitespace: a few KB compressed, one byte over the limit decoded
             using MemoryStream pdf = _CreatePdfWithEmbeddedXml(paddedXmlSize: InvoicePdfProcessor.MaxEmbeddedXmlSize + 1);
 
-            Assert.ThrowsException<EmbeddedXmlTooLargeException>(() => InvoicePdfProcessor.LoadFromPdf(pdf));
+            Assert.ThrowsExactly<EmbeddedXmlTooLargeException>(() => InvoicePdfProcessor.LoadFromPdf(pdf));
         } // !LoadPdfWithOversizedEmbeddedXmlIsRejected()
 
 
