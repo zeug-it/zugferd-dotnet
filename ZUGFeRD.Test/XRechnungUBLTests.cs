@@ -429,6 +429,36 @@ namespace ZUGFeRD.Test
         }
 
 
+        /// <summary>
+        /// BR-DE-14 (XRechnung-UBL-validation.xsl, XRechnung 3.0.2 configuration): every VAT breakdown has a rate (BT-119), also for
+        /// category O. BR-O-05 only forbids the rate on the line (BT-152).
+        /// </summary>
+        [TestMethod]
+        public void TestUblWriterWritesCategoryORateInTaxSubtotalOnly()
+        {
+            InvoiceDescriptor desc = this._InvoiceProvider.CreateInvoice();
+            desc.TradeLineItems.Clear();
+            desc.TradeAllowanceCharges.Clear();
+            desc.Taxes.Clear();
+            desc.AddTradeLineItem(name: "A", netUnitPrice: 100m, unitCode: QuantityCodes.H87, billedQuantity: 1,
+                                  taxType: TaxTypes.VAT, categoryCode: TaxCategoryCodes.O, taxPercent: 0m);
+            desc.AddApplicableTradeTax(100m, 0m, 0m, TaxTypes.VAT, TaxCategoryCodes.O, exemptionReason: "Not subject to VAT");
+
+            XDocument document = _SaveUblDocument(desc);
+            _AssertUblSchemaValid(document);
+            XElement subtotalCategory = document.Descendants(Cac + "TaxSubtotal").Single().Element(Cac + "TaxCategory")!;
+            Assert.AreEqual(0m, (decimal?)subtotalCategory.Element(Cbc + "Percent"));
+            Assert.IsNull(document.Descendants(Cac + "ClassifiedTaxCategory").Single().Element(Cbc + "Percent"));
+
+            using MemoryStream stream = new MemoryStream(Encoding.UTF8.GetBytes(document.ToString()));
+            Tax tax = InvoiceDescriptor.Load(stream).Taxes.Single();
+            Assert.AreEqual(TaxCategoryCodes.O, tax.CategoryCode);
+            Assert.AreEqual(0m, tax.Percent);
+            Assert.AreEqual(100m, tax.BasisAmount);
+            Assert.AreEqual("Not subject to VAT", tax.ExemptionReason);
+        }
+
+
         private XDocument _SaveUblDocument(InvoiceDescriptor descriptor)
         {
             using MemoryStream stream = new MemoryStream();

@@ -558,11 +558,7 @@ namespace ZUGFeRD
 
                     _Writer.WriteStartElement("cac", "TaxCategory");
                     _Writer.WriteElementString("cbc", "ID", tax.CategoryCode.EnumToString());
-
-                    if (tax.CategoryCode != TaxCategoryCodes.O) // BR-O-05
-                    {
-                        _Writer.WriteElementString("cbc", "Percent", _formatAdaptiveDecimal(tax.Percent));
-                    }
+                    _Writer.WriteElementString("cbc", "Percent", _formatAdaptiveDecimal(tax.Percent)); // BT-119 also for O: BR-DE-14; BR-O-05 only concerns lines
 
                     if (_AllowsTaxExemptionReason(tax.CategoryCode))
                     {
