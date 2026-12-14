@@ -28,6 +28,11 @@ namespace ZUGFeRD
 {
     internal abstract class IInvoiceDescriptorWriter
     {
+        /// <summary>
+        /// Business process (BT-23) written when the descriptor has none: Peppol BIS Billing 3.0 (PEPPOL-EN16931-R001).
+        /// </summary>
+        protected const string DefaultBusinessProcess = "urn:fdc:peppol.eu:2017:poacc:billing:01:1.0";
+
         protected Dictionary<string, string> _Namespaces = new Dictionary<string, string>();
         protected InvoiceDescriptor _Descriptor;
         public abstract void Save(InvoiceDescriptor descriptor, Stream stream, ZUGFeRDFormats format = ZUGFeRDFormats.CII, InvoiceFormatOptions options = null);

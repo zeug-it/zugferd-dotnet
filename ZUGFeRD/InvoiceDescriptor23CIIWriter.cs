@@ -99,10 +99,16 @@ namespace ZUGFeRD
                 _Writer.WriteEndElement(); // !ram:TestIndicator
             }
 
-            if (!String.IsNullOrWhiteSpace(this._Descriptor.BusinessProcess))
+            string businessProcess = this._Descriptor.BusinessProcess;
+            if (String.IsNullOrWhiteSpace(businessProcess) && this._Descriptor.Profile == Profile.XRechnung)
+            {
+                businessProcess = DefaultBusinessProcess; // PEPPOL-EN16931-R001: BT-23 is mandatory in XRechnung
+            }
+
+            if (!String.IsNullOrWhiteSpace(businessProcess))
             {
                 _Writer.WriteStartElement("ram", "BusinessProcessSpecifiedDocumentContextParameter");
-                _Writer.WriteElementString("ram", "ID", this._Descriptor.BusinessProcess);
+                _Writer.WriteElementString("ram", "ID", businessProcess);
                 _Writer.WriteEndElement(); // !ram:BusinessProcessSpecifiedDocumentContextParameter
             }
 

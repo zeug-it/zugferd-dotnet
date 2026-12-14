@@ -37,7 +37,53 @@ namespace ZUGFeRD.Test
         private static readonly XNamespace Cac = "urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2";
         private static readonly XNamespace Cbc = "urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2";
 
-        
+        private const string DefaultBusinessProcess = "urn:fdc:peppol.eu:2017:poacc:billing:01:1.0";
+
+
+        /// <summary>
+        /// PEPPOL-EN16931-R001: XRechnung requires the business process (BT-23); without one the writer uses the Peppol default.
+        /// </summary>
+        [TestMethod]
+        public void TestXRechnungCiiWritesDefaultBusinessProcess()
+        {
+            InvoiceDescriptor desc = this._InvoiceProvider.CreateInvoice();
+            desc.BusinessProcess = null;
+
+            XDocument cii = _SaveUblDocument(desc, ZUGFeRDFormats.CII);
+            XNamespace ram = "urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100";
+            Assert.AreEqual(DefaultBusinessProcess, (string?)cii.Descendants(ram + "BusinessProcessSpecifiedDocumentContextParameter").Single().Element(ram + "ID"));
+            Assert.AreEqual(DefaultBusinessProcess, (string?)_SaveUblDocument(desc).Root!.Element(Cbc + "ProfileID"));
+        }
+
+
+        [TestMethod]
+        [DataRow(ZUGFeRDFormats.CII)]
+        [DataRow(ZUGFeRDFormats.UBL)]
+        public void TestXRechnungKeepsBusinessProcess(ZUGFeRDFormats format)
+        {
+            InvoiceDescriptor desc = this._InvoiceProvider.CreateInvoice();
+            desc.BusinessProcess = "urn:example:process:7";
+
+            using MemoryStream stream = new MemoryStream();
+            desc.Save(stream, _Version, Profile.XRechnung, format);
+            stream.Position = 0;
+            Assert.AreEqual("urn:example:process:7", InvoiceDescriptor.Load(stream).BusinessProcess);
+        }
+
+
+        [TestMethod]
+        public void TestComfortCiiWritesNoDefaultBusinessProcess()
+        {
+            InvoiceDescriptor desc = this._InvoiceProvider.CreateInvoice();
+            desc.BusinessProcess = null;
+
+            using MemoryStream stream = new MemoryStream();
+            desc.Save(stream, _Version, Profile.Comfort, ZUGFeRDFormats.CII);
+            stream.Position = 0;
+            Assert.IsTrue(string.IsNullOrEmpty(InvoiceDescriptor.Load(stream).BusinessProcess));
+        }
+
+
         [TestMethod]
         public void TestUblWriterWritesOneClassificationPerCode()
         {
