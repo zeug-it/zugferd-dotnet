@@ -155,6 +155,29 @@ namespace ZUGFeRD
                     }
                 }
 
+                // XRechnung 3.0 errors (KoSIT configuration); XRechnung1 (1.2) keeps its former behaviour
+                if (descriptor.Profile == Profile.XRechnung)
+                {
+                    string error = null;
+                    if (String.IsNullOrWhiteSpace(descriptor.ReferenceOrderNo))
+                    {
+                        error = "Buyer reference (BT-10) is required (BR-DE-15).";
+                    }
+                    else if ((descriptor.Seller != null) && String.IsNullOrWhiteSpace(descriptor.SellerElectronicAddress?.Address))
+                    {
+                        error = "Seller electronic address (BT-34) is required (PEPPOL-EN16931-R020).";
+                    }
+                    else if ((descriptor.Buyer != null) && String.IsNullOrWhiteSpace(descriptor.BuyerElectronicAddress?.Address))
+                    {
+                        error = "Buyer electronic address (BT-49) is required (PEPPOL-EN16931-R010).";
+                    }
+                    if (error != null)
+                    {
+                        if (throwExceptions) { throw new MissingDataException(error); }
+                        return false;
+                    }
+                }
+
                 // BR-DE-17 (allowed BT-3 subset) is only a warning in XRechnung 3.0.2, so it does not block writing.
             }
 

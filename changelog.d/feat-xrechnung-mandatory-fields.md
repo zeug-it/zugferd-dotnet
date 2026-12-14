@@ -1,0 +1,5 @@
+## XRechnung: reject missing buyer reference and electronic addresses (breaking)
+
+- **Breaking change:** saving with `Profile.XRechnung` (CII 2.3 and 2.5.2, UBL) now throws `MissingDataException` when the buyer reference BT-10 (`ReferenceOrderNo`, BR-DE-15), the seller electronic address BT-34 (`SellerElectronicAddress`, PEPPOL-EN16931-R020) or the buyer electronic address BT-49 (`BuyerElectronicAddress`, PEPPOL-EN16931-R010) is missing or blank. Before, an XRechnung file that the KoSIT validator rejects was written silently. The message names the business term and the rule. Callers must set these values before saving; BT-34/BT-49 are checked when the seller/buyer is set.
+- The rules are errors (`flag="fatal"`, no alternative element) for CII and UBL in the pinned KoSIT configuration XRechnung 3.0.2 (2026-08-31). Other profiles, including `Profile.XRechnung1`, are unchanged.
+- KoSIT baseline: 794 -> 794 lines, 868 -> 829 pairs. 33 PEPPOL-EN16931-R010, 27 PEPPOL-EN16931-R020 and 12 BR-DE-15 pairs are replaced by 33 `MISSING:MissingDataException` pairs; no new rule IDs.

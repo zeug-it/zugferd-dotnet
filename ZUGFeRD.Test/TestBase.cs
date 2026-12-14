@@ -39,6 +39,18 @@ namespace ZUGFeRD.Test
         } // !_makeSurePathIsCrossPlatformCompatible()
 
 
+        /// <summary>
+        /// Completes the data that XRechnung requires and the writers check: buyer reference BT-10 (BR-DE-15, kept when set),
+        /// seller and buyer electronic address BT-34/BT-49 (PEPPOL-EN16931-R020/R010).
+        /// </summary>
+        protected static void _SetXRechnungRouting(InvoiceDescriptor desc)
+        {
+            if (string.IsNullOrWhiteSpace(desc.ReferenceOrderNo)) { desc.ReferenceOrderNo = "04011000-12345-34"; }
+            desc.SetSellerElectronicAddress("DE123456789", ElectronicAddressSchemeIdentifiers.GermanyVatNumber);
+            desc.SetBuyerElectronicAddress("DE2020211", ElectronicAddressSchemeIdentifiers.GermanyVatNumber);
+        } // !_SetXRechnungRouting()
+
+
         protected static InvoiceDescriptor _LoadFromString(string xml)
         {
             using MemoryStream ms = new MemoryStream(Encoding.UTF8.GetBytes(xml));

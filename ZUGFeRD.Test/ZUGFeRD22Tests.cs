@@ -715,6 +715,45 @@ namespace ZUGFeRD.Test
 
 
         /// <summary>
+        /// XRechnung requires BT-10 (BR-DE-15), BT-34 (PEPPOL-EN16931-R020) and BT-49 (PEPPOL-EN16931-R010);
+        /// the writers reject a descriptor without them instead of writing an invalid file. Comfort is unchanged.
+        /// </summary>
+        [TestMethod]
+        [DataRow("BT-10", ZUGFeRDVersion.Version23, ZUGFeRDFormats.CII)]
+        [DataRow("BT-34", ZUGFeRDVersion.Version23, ZUGFeRDFormats.CII)]
+        [DataRow("BT-49", ZUGFeRDVersion.Version23, ZUGFeRDFormats.CII)]
+        [DataRow("BT-10", ZUGFeRDVersion.Version252, ZUGFeRDFormats.CII)]
+        [DataRow("BT-34", ZUGFeRDVersion.Version252, ZUGFeRDFormats.CII)]
+        [DataRow("BT-49", ZUGFeRDVersion.Version252, ZUGFeRDFormats.CII)]
+        [DataRow("BT-10", ZUGFeRDVersion.Version23, ZUGFeRDFormats.UBL)]
+        [DataRow("BT-34", ZUGFeRDVersion.Version23, ZUGFeRDFormats.UBL)]
+        [DataRow("BT-49", ZUGFeRDVersion.Version23, ZUGFeRDFormats.UBL)]
+        public void TestXRechnungMandatoryFieldMissingThrows(string businessTerm, ZUGFeRDVersion version, ZUGFeRDFormats format)
+        {
+            InvoiceDescriptor desc = _InvoiceProvider.CreateInvoice();
+            using (MemoryStream complete = new MemoryStream())
+            {
+                desc.Save(complete, version, Profile.XRechnung, format);
+            }
+
+            switch (businessTerm)
+            {
+                case "BT-10": desc.ReferenceOrderNo = " "; break;
+                case "BT-34": desc.SellerElectronicAddress = null; break;
+                case "BT-49": desc.BuyerElectronicAddress = null; break;
+            }
+
+            using MemoryStream stream = new MemoryStream();
+            MissingDataException exception = Assert.ThrowsExactly<MissingDataException>(() => desc.Save(stream, version, Profile.XRechnung, format));
+            StringAssert.Contains(exception.Message, businessTerm);
+            Assert.AreEqual(0, stream.Length);
+
+            desc.Save(stream, version, Profile.Comfort, format);
+            Assert.IsGreaterThan(0, stream.Length);
+        } // !TestXRechnungMandatoryFieldMissingThrows()
+
+
+        /// <summary>
         /// Optional references without a value are skipped instead of producing empty tags (issue 20).
         /// </summary>
         [TestMethod]
@@ -3311,6 +3350,7 @@ namespace ZUGFeRD.Test
 
             MemoryStream ms = new MemoryStream();
 
+            _SetXRechnungRouting(desc); // BT-10, BT-34, BT-49 are mandatory in XRechnung
             desc.Save(ms, ZUGFeRDVersion.Version23, Profile.XRechnung);
             ms.Seek(0, SeekOrigin.Begin);
 
@@ -4306,6 +4346,7 @@ namespace ZUGFeRD.Test
                 TaxTypes.VAT,
                 TaxCategoryCodes.S);
 
+            _SetXRechnungRouting(d); // BT-10, BT-34, BT-49 are mandatory in XRechnung
             using (var stream = new MemoryStream())
             {
                 d.Save(stream, ZUGFeRDVersion.Version23, Profile.XRechnung);
@@ -4394,6 +4435,7 @@ namespace ZUGFeRD.Test
                 TaxTypes.VAT,
                 TaxCategoryCodes.S);
 
+            _SetXRechnungRouting(d); // BT-10, BT-34, BT-49 are mandatory in XRechnung
             using (var stream = new MemoryStream())
             {
                 d.Save(stream, ZUGFeRDVersion.Version23, Profile.XRechnung);
@@ -4714,6 +4756,7 @@ namespace ZUGFeRD.Test
             d.InvoiceDate = new DateTime(2025, 11, 11);
             d.AddReceivableSpecifiedTradeAccountingAccount("BRE");
 
+            _SetXRechnungRouting(d); // BT-10, BT-34, BT-49 are mandatory in XRechnung
             using (var stream = new MemoryStream())
             {
                 d.Save(stream, ZUGFeRDVersion.Version23, Profile.XRechnung, ZUGFeRDFormats.UBL);

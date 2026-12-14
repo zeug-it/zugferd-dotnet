@@ -216,6 +216,7 @@ namespace ZUGFeRD.Test
                 Assert.AreEqual("Floor 3", loaded.Seller.AddressLine3);
             }
 
+            _SetXRechnungRouting(loaded); // BT-10, BT-34, BT-49 are mandatory in XRechnung
             string ubl = _saveToString(loaded, ZUGFeRDVersion.Version23, Profile.XRechnung, ZUGFeRDFormats.UBL);
             StringAssert.Contains(ubl, "<cbc:StreetName>Main Street 1</cbc:StreetName>");
             StringAssert.Contains(ubl, "<cbc:AdditionalStreetName>Building B</cbc:AdditionalStreetName>");
@@ -1617,6 +1618,7 @@ namespace ZUGFeRD.Test
             desc.GrandTotalAmount = 0m; // BT-112 is mandatory
 
             MemoryStream ms = new MemoryStream();
+            if (profile == Profile.XRechnung) { _SetXRechnungRouting(desc); } // BT-10, BT-34, BT-49 are mandatory in XRechnung
             desc.Save(ms, version, profile, format);
             ms.Position = 0;
 

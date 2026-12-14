@@ -742,6 +742,7 @@ namespace ZUGFeRD.Test
             Assert.HasCount(2, desc.Taxes);
 
             using MemoryStream output = new MemoryStream();
+            if (profile == Profile.XRechnung) { _SetXRechnungRouting(desc); } // BT-10, BT-34, BT-49 are mandatory in XRechnung
             desc.Save(output, ZUGFeRDVersion.Version23, profile, ZUGFeRDFormats.CII);
             output.Position = 0;
             XDocument cii = XDocument.Load(output);
@@ -935,6 +936,7 @@ namespace ZUGFeRD.Test
 
             MemoryStream ms = new MemoryStream();
 
+            _SetXRechnungRouting(desc); // BT-10, BT-34, BT-49 are mandatory in XRechnung
             desc.Save(ms, ZUGFeRDVersion.Version23, Profile.XRechnung, ZUGFeRDFormats.UBL);
             ms.Seek(0, SeekOrigin.Begin);
 
@@ -1662,6 +1664,7 @@ namespace ZUGFeRD.Test
                 street: "Kundenstraße 15",
                 country: CountryCodes.DE);
 
+            _SetXRechnungRouting(d); // BT-10, BT-34, BT-49 are mandatory in XRechnung
             using (var stream = new MemoryStream())
             {
                 d.Save(stream, ZUGFeRDVersion.Version23, Profile.XRechnung, ZUGFeRDFormats.UBL);
@@ -1804,6 +1807,7 @@ namespace ZUGFeRD.Test
                 TaxTypes.VAT,
                 TaxCategoryCodes.S);
 
+            _SetXRechnungRouting(d); // BT-10, BT-34, BT-49 are mandatory in XRechnung
             using (var stream = new MemoryStream())
             {
                 d.Save(stream, ZUGFeRDVersion.Version23, Profile.XRechnung, ZUGFeRDFormats.UBL);
@@ -1891,6 +1895,7 @@ namespace ZUGFeRD.Test
                 TaxTypes.VAT,
                 TaxCategoryCodes.S);
 
+            _SetXRechnungRouting(d); // BT-10, BT-34, BT-49 are mandatory in XRechnung
             using (var stream = new MemoryStream())
             {
                 d.Save(stream, ZUGFeRDVersion.Version23, Profile.XRechnung, ZUGFeRDFormats.UBL);
@@ -1977,6 +1982,7 @@ namespace ZUGFeRD.Test
                 TaxTypes.VAT,
                 TaxCategoryCodes.S);
 
+            _SetXRechnungRouting(d); // BT-10, BT-34, BT-49 are mandatory in XRechnung
             using (var stream = new MemoryStream())
             {
                 d.Save(stream, ZUGFeRDVersion.Version23, Profile.XRechnung, ZUGFeRDFormats.UBL);
