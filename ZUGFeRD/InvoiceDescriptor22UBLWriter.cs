@@ -1168,8 +1168,8 @@ namespace ZUGFeRD
                 writer.WriteStartElement("cac", "PostalAddress");
                 _Writer.WriteOptionalElementString("cbc", "StreetName", party.Street);
                 _Writer.WriteOptionalElementString("cbc", "AdditionalStreetName", party.Street2);
-                _Writer.WriteElementString("cbc", "CityName", party.City);
-                _Writer.WriteElementString("cbc", "PostalZone", party.Postcode);
+                _Writer.WriteOptionalElementString("cbc", "CityName", party.City);
+                _Writer.WriteOptionalElementString("cbc", "PostalZone", party.Postcode);
                 _Writer.WriteOptionalElementString("cbc", "CountrySubentity", party.CountrySubdivisionName);
                 _WriteAddressLine(writer, party.AddressLine3);
 
