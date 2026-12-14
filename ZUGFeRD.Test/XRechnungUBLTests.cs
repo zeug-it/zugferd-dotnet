@@ -587,6 +587,36 @@ namespace ZUGFeRD.Test
         } // !TestUblReaderReadsSkippedBusinessTerms()
 
 
+        /// <summary>
+        /// The UBL reader puts BT-7 on every tax; CII-SR-461 allows only one TaxPointDate per header settlement.
+        /// Extended is left unchanged (its Schematron has not been checked for this rule).
+        /// </summary>
+        [TestMethod]
+        [DataRow(Profile.XRechnung, 1)]
+        [DataRow(Profile.Comfort, 1)]
+        [DataRow(Profile.Extended, 2)]
+        public void TestCiiWritesTaxPointDateOnceFromUbl(Profile profile, int expected)
+        {
+            const string subtotal = "<cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">100</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">{1}</cbc:TaxAmount>" +
+                "<cac:TaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>{0}</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal>";
+            InvoiceDescriptor desc = _LoadUbl(
+                "<cbc:ID>INV-1</cbc:ID><cbc:IssueDate>2024-01-01</cbc:IssueDate><cbc:TaxPointDate>2024-01-05</cbc:TaxPointDate>" +
+                "<cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode><cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>" +
+                "<cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\">26</cbc:TaxAmount>" +
+                string.Format(subtotal, 19, 19) + string.Format(subtotal, 7, 7) + "</cac:TaxTotal>" +
+                "<cac:LegalMonetaryTotal><cbc:LineExtensionAmount currencyID=\"EUR\">200</cbc:LineExtensionAmount><cbc:TaxExclusiveAmount currencyID=\"EUR\">200</cbc:TaxExclusiveAmount>" +
+                "<cbc:TaxInclusiveAmount currencyID=\"EUR\">226</cbc:TaxInclusiveAmount><cbc:PayableAmount currencyID=\"EUR\">226</cbc:PayableAmount></cac:LegalMonetaryTotal>");
+            Assert.HasCount(2, desc.Taxes);
+
+            using MemoryStream output = new MemoryStream();
+            desc.Save(output, ZUGFeRDVersion.Version23, profile, ZUGFeRDFormats.CII);
+            output.Position = 0;
+            XDocument cii = XDocument.Load(output);
+
+            Assert.HasCount(expected, cii.Descendants().Where(e => e.Name.LocalName == "TaxPointDate"));
+        } // !TestCiiWritesTaxPointDateOnceFromUbl()
+
+
         [TestMethod]
         public void TestParentLineId()
         {

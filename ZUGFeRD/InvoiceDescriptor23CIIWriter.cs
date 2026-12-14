@@ -1766,6 +1766,8 @@ namespace ZUGFeRD
 
         private void _writeOptionalTaxes(ProfileAwareXmlTextWriter writer, InvoiceFormatOptions options)
         {
+            // CII-SR-461: at most one TaxPointDate (BT-7) per header settlement; Extended unchanged (FeRD Schematron not checked)
+            bool taxPointDateWritten = false;
             this._Descriptor.GetApplicableTradeTaxes()?.ForEach(tax =>
             {
                 _WriteComment(writer, options, InvoiceCommentConstants.ApplicableTradeTaxComment);
@@ -1811,12 +1813,16 @@ namespace ZUGFeRD
 
                 if (tax.TaxPointDate.HasValue)
                 {
-                    _Writer.WriteStartElement("ram", "TaxPointDate");
-                    _Writer.WriteStartElement("udt", "DateString");
-                    _Writer.WriteAttributeString("format", "102");
-                    _Writer.WriteValue(_formatDate(tax.TaxPointDate.Value));
-                    _Writer.WriteEndElement(); // !udt:DateString
-                    _Writer.WriteEndElement(); // !TaxPointDate
+                    if (!taxPointDateWritten || (this._Descriptor.Profile == Profile.Extended))
+                    {
+                        _Writer.WriteStartElement("ram", "TaxPointDate");
+                        _Writer.WriteStartElement("udt", "DateString");
+                        _Writer.WriteAttributeString("format", "102");
+                        _Writer.WriteValue(_formatDate(tax.TaxPointDate.Value));
+                        _Writer.WriteEndElement(); // !udt:DateString
+                        _Writer.WriteEndElement(); // !TaxPointDate
+                        taxPointDateWritten = true;
+                    }
                 }
                 else if (tax.DueDateTypeCode.HasValue) // TaxPointDate and DueDateTypeCode are mutually exclusive
                 {
