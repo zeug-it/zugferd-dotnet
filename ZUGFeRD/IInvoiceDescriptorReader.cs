@@ -70,12 +70,14 @@ namespace ZUGFeRD
 
         /// <summary>
         /// Reads an identifier with optional @schemeID; a scheme unknown to the enum is kept in SchemeIDRaw.
+        /// Value and scheme come from the same (first matching) node.
         /// </summary>
         protected static GlobalID _ReadGlobalID(XmlNode node, string xpath, XmlNamespaceManager nsmgr)
         {
-            string scheme = XmlUtils.NodeAsString(node, xpath + "/@schemeID", nsmgr);
+            XmlNode idNode = node?.SelectSingleNode(xpath, nsmgr);
+            string scheme = XmlUtils.NodeAsString(idNode, "@schemeID", nsmgr);
             GlobalIDSchemeIdentifiers? knownScheme = _ParseKnownCode<GlobalIDSchemeIdentifiers>(scheme);
-            return new GlobalID(knownScheme, XmlUtils.NodeAsString(node, xpath, nsmgr))
+            return new GlobalID(knownScheme, XmlUtils.NodeAsString(idNode, ".", nsmgr))
             {
                 SchemeIDRaw = knownScheme.HasValue || String.IsNullOrWhiteSpace(scheme) ? null : scheme
             };

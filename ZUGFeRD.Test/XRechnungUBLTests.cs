@@ -459,10 +459,10 @@ namespace ZUGFeRD.Test
         }
 
 
-        private XDocument _SaveUblDocument(InvoiceDescriptor descriptor)
+        private XDocument _SaveUblDocument(InvoiceDescriptor descriptor, ZUGFeRDFormats format = ZUGFeRDFormats.UBL)
         {
             using MemoryStream stream = new MemoryStream();
-            descriptor.Save(stream, _Version, Profile.XRechnung, ZUGFeRDFormats.UBL);
+            descriptor.Save(stream, _Version, Profile.XRechnung, format);
             return XDocument.Load(stream);
         }
 
@@ -669,6 +669,62 @@ namespace ZUGFeRD.Test
 
             Assert.HasCount(expected, cii.Descendants().Where(e => e.Name.LocalName == "TaxPointDate"));
         } // !TestCiiWritesTaxPointDateOnceFromUbl()
+
+
+        /// <summary>
+        /// Each party identifier keeps the scheme of its own cbc:ID; the SEPA creditor identifier is BT-90,
+        /// not a party identifier (UBL-SR-29: at most one SEPA identifier in the document).
+        /// </summary>
+        [TestMethod]
+        public void TestUblReaderKeepsSchemePerPartyIdentifier()
+        {
+            InvoiceDescriptor desc = _LoadUbl(
+                "<cbc:ID>INV-1</cbc:ID><cbc:IssueDate>2024-01-01</cbc:IssueDate><cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>" +
+                "<cac:AccountingSupplierParty><cac:Party>" +
+                "<cac:PartyIdentification><cbc:ID>SELLER-1</cbc:ID></cac:PartyIdentification>" +
+                "<cac:PartyIdentification><cbc:ID schemeID=\"0088\">4000001000005</cbc:ID></cac:PartyIdentification>" +
+                "<cac:PartyIdentification><cbc:ID schemeID=\"SEPA\">DE98ZZZ09999999999</cbc:ID></cac:PartyIdentification>" +
+                "<cac:PartyName><cbc:Name>Seller</cbc:Name></cac:PartyName></cac:Party></cac:AccountingSupplierParty>");
+
+            Assert.AreEqual("SELLER-1", desc.Seller.ID.ID);
+            Assert.IsNull(desc.Seller.ID.SchemeID);
+            Assert.IsNull(desc.Seller.ID.SchemeIDRaw);
+            Assert.AreEqual("4000001000005", desc.Seller.GlobalID.ID);
+            Assert.AreEqual(GlobalIDSchemeIdentifiers.GLN, desc.Seller.GlobalID.SchemeID);
+            Assert.AreEqual("DE98ZZZ09999999999", desc.PaymentMeans.SEPACreditorIdentifier);
+        } // !TestUblReaderKeepsSchemePerPartyIdentifier()
+
+
+        /// <summary>
+        /// BT-90 may be given at the payee (BG-10); BR-DE-30 requires it for direct debit. It is read from there,
+        /// is not a payee identifier and is written back once (UBL) or as CreditorReferenceID (CII).
+        /// </summary>
+        [TestMethod]
+        public void TestUblReaderReadsCreditorIdentifierFromPayee()
+        {
+            InvoiceDescriptor source = this._InvoiceProvider.CreateInvoice();
+            source.SetPaymentMeansSepaDirectDebit("DE98ZZZ09999999999", "MANDATE-1");
+            source.Payee = new Party { Name = "Payee GmbH" };
+            XDocument document = _SaveUblDocument(source);
+            // move BT-90 from the seller to the payee
+            XElement sepa = document.Descendants(Cbc + "ID").Single(e => (string)e.Attribute("schemeID") == "SEPA").Parent!;
+            sepa.Remove();
+            document.Root!.Element(Cac + "PayeeParty")!.AddFirst(sepa);
+            using MemoryStream input = new MemoryStream();
+            document.Save(input);
+            input.Position = 0;
+
+            InvoiceDescriptor desc = InvoiceDescriptor.Load(input);
+
+            Assert.AreEqual("DE98ZZZ09999999999", desc.PaymentMeans.SEPACreditorIdentifier);
+            Assert.AreEqual(String.Empty, desc.Payee.ID.ID);
+            Assert.AreEqual(String.Empty, desc.Payee.GlobalID.ID);
+            XDocument ubl = _SaveUblDocument(desc);
+            Assert.AreEqual("DE98ZZZ09999999999", ubl.Descendants(Cbc + "ID").Single(e => (string)e.Attribute("schemeID") == "SEPA").Value);
+            XDocument cii = _SaveUblDocument(desc, ZUGFeRDFormats.CII);
+            Assert.AreEqual("DE98ZZZ09999999999", cii.Descendants().Single(e => e.Name.LocalName == "CreditorReferenceID").Value);
+        } // !TestUblReaderReadsCreditorIdentifierFromPayee()
+
 
 
         /// <summary>

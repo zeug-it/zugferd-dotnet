@@ -256,7 +256,8 @@ namespace ZUGFeRD
             {
                 TypeCode = EnumExtensions.StringToNullableEnum<PaymentMeansTypeCodes>(XmlUtils.NodeAsString(doc.DocumentElement, "//cac:PaymentMeans/cbc:PaymentMeansCode", nsmgr)),
                 Information = XmlUtils.NodeAsString(doc.DocumentElement, "//cac:PaymentMeans/cbc:PaymentMeansCode/@name", nsmgr),
-                SEPACreditorIdentifier = XmlUtils.NodeAsString(doc.DocumentElement, "//cac:AccountingSupplierParty/cac:Party/cac:PartyIdentification/cbc:ID[@schemeID='SEPA']", nsmgr),
+                // BT-90 is bound to the seller or the payee (BG-10); UBL-SR-29 allows it once
+                SEPACreditorIdentifier = XmlUtils.NodeAsString(doc.DocumentElement, "/*/cac:AccountingSupplierParty/cac:Party/cac:PartyIdentification/cbc:ID[@schemeID='SEPA'] | /*/cac:PayeeParty/cac:PartyIdentification/cbc:ID[@schemeID='SEPA']", nsmgr),
                 SEPAMandateReference = XmlUtils.NodeAsString(doc.DocumentElement, "//cac:PaymentMeans/cac:PaymentMandate/cbc:ID", nsmgr)
             };
 
@@ -835,16 +836,21 @@ namespace ZUGFeRD
             }
 
             Party retval = _nodeAsAddressParty(node, $"{xpath}/cac:PostalAddress", nsmgr) ?? new Party();
-            var id = _ReadGlobalID(node, "cac:PartyIdentification/cbc:ID", nsmgr);
-            if (id.SchemeID == GlobalIDSchemeIdentifiers.GLN)
+            // first GLN is the global ID, first other identifier the ID; the SEPA creditor identifier is BT-90
+            retval.ID = new GlobalID();
+            retval.GlobalID = new GlobalID();
+            foreach (XmlNode idNode in node.SelectNodes("cac:PartyIdentification/cbc:ID[not(@schemeID='SEPA')]", nsmgr))
             {
-                retval.ID = new GlobalID();
-                retval.GlobalID = id;
-            }
-            else
-            {
-                retval.ID = id;
-                retval.GlobalID = new GlobalID();
+                GlobalID id = _ReadGlobalID(idNode, ".", nsmgr);
+                bool isGln = id.SchemeID == GlobalIDSchemeIdentifiers.GLN;
+                if (isGln && String.IsNullOrWhiteSpace(retval.GlobalID.ID))
+                {
+                    retval.GlobalID = id;
+                }
+                else if (!isGln && String.IsNullOrWhiteSpace(retval.ID.ID))
+                {
+                    retval.ID = id;
+                }
             }
             retval.Name = XmlUtils.NodeAsString(node, "cac:PartyLegalEntity/cbc:RegistrationName", nsmgr);
             if (nameXPath != null)
