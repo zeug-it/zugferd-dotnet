@@ -617,6 +617,56 @@ namespace ZUGFeRD.Test
         } // !TestCiiWritesTaxPointDateOnceFromUbl()
 
 
+        /// <summary>
+        /// PEPPOL-EN16931-R008: no empty elements. Sources: an empty project name (the UBL reader sets it),
+        /// an empty city and postcode, and payment terms with a due date only.
+        /// </summary>
+        [TestMethod]
+        [DataRow(ZUGFeRDFormats.CII)]
+        [DataRow(ZUGFeRDFormats.UBL)]
+        public void TestXRechnungWritesNoEmptyElements(ZUGFeRDFormats format)
+        {
+            InvoiceDescriptor desc = this._InvoiceProvider.CreateInvoice();
+            desc.SpecifiedProcuringProject = new SpecifiedProcuringProject { ID = "P-1", Name = String.Empty };
+            desc.Seller.City = String.Empty;
+            desc.Seller.Postcode = String.Empty;
+            desc.ClearTradePaymentTerms();
+            desc.AddTradePaymentTerms(String.Empty, new DateTime(2024, 2, 1));
+
+            using MemoryStream output = new MemoryStream();
+            desc.Save(output, ZUGFeRDVersion.Version23, Profile.XRechnung, format);
+            output.Position = 0;
+            XDocument doc = XDocument.Load(output);
+
+            // context of R008 in the XRechnung 3.0.2 Schematron (CII also exempts ApplicableHeaderTradeDelivery)
+            string[] empty = doc.Descendants()
+                .Where(e => !e.HasElements && String.IsNullOrWhiteSpace(e.Value) && e.Name.LocalName != "ApplicableHeaderTradeDelivery")
+                .Select(e => e.Name.LocalName)
+                .ToArray();
+            Assert.IsEmpty(empty, String.Join(", ", empty));
+
+            if (format == ZUGFeRDFormats.CII)
+            {
+                // XSD requires the name; the KoSIT testsuite uses this text when the source has none
+                Assert.AreEqual("Project reference", doc.Descendants().Single(e => e.Name.LocalName == "SpecifiedProcuringProject").Elements().Single(e => e.Name.LocalName == "Name").Value);
+            }
+        } // !TestXRechnungWritesNoEmptyElements()
+
+
+        [TestMethod]
+        public void TestCiiOmitsProjectWithoutId()
+        {
+            InvoiceDescriptor desc = this._InvoiceProvider.CreateInvoice();
+            desc.SpecifiedProcuringProject = new SpecifiedProcuringProject { ID = String.Empty, Name = String.Empty };
+
+            using MemoryStream output = new MemoryStream();
+            desc.Save(output, ZUGFeRDVersion.Version23, Profile.XRechnung, ZUGFeRDFormats.CII);
+            output.Position = 0;
+
+            Assert.IsFalse(XDocument.Load(output).Descendants().Any(e => e.Name.LocalName == "SpecifiedProcuringProject"));
+        } // !TestCiiOmitsProjectWithoutId()
+
+
         [TestMethod]
         public void TestParentLineId()
         {

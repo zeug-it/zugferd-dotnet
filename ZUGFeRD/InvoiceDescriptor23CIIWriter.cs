@@ -778,12 +778,13 @@ namespace ZUGFeRD
             #endregion
 
             #region SpecifiedProcuringProject
-            if (_Descriptor.SpecifiedProcuringProject != null)
+            if (!String.IsNullOrWhiteSpace(_Descriptor.SpecifiedProcuringProject?.ID))
             {
-
+                string projectName = _Descriptor.SpecifiedProcuringProject.Name;
                 _Writer.WriteStartElement("ram", "SpecifiedProcuringProject", PROFILE_COMFORT_EXTENDED_XRECHNUNG);
                 _Writer.WriteElementString("ram", "ID", _Descriptor.SpecifiedProcuringProject.ID, PROFILE_COMFORT_EXTENDED_XRECHNUNG);
-                _Writer.WriteElementString("ram", "Name", _Descriptor.SpecifiedProcuringProject.Name, PROFILE_COMFORT_EXTENDED_XRECHNUNG);
+                // the XSD requires Name, UBL has none (BT-11 is ID only); the KoSIT testsuite uses this text
+                _Writer.WriteElementString("ram", "Name", String.IsNullOrWhiteSpace(projectName) ? "Project reference" : projectName, PROFILE_COMFORT_EXTENDED_XRECHNUNG);
                 _Writer.WriteEndElement(); // !ram:SpecifiedProcuringProject
             }
             #endregion
@@ -1162,10 +1163,14 @@ namespace ZUGFeRD
                             dueDate = dueDate ?? paymentTerms.DueDate;
                         }
 
-                        _Writer.WriteStartElement("ram", "Description");
-                        _Writer.WriteRawString(sbPaymentNotes.ToString().TrimEnd()); // BT-20
-                        _Writer.WriteRawString("\n");
-                        _Writer.WriteEndElement(); // !ram:Description
+                        string paymentNotes = sbPaymentNotes.ToString().TrimEnd();
+                        if (paymentNotes.Length > 0) // BT-20 is optional; an empty element breaks PEPPOL-EN16931-R008
+                        {
+                            _Writer.WriteStartElement("ram", "Description");
+                            _Writer.WriteRawString(paymentNotes); // BT-20
+                            _Writer.WriteRawString("\n");
+                            _Writer.WriteEndElement(); // !ram:Description
+                        }
                         if (dueDate.HasValue)
                         {
                             _Writer.WriteStartElement("ram", "DueDateDateTime");
