@@ -1659,9 +1659,12 @@ namespace ZUGFeRD
                 _Writer.WriteOptionalElementString("ram", "LineID", document.LineID, subProfile); // BT-X-29
             }
 
-            if (document.TypeCode.HasValue)
+            // a supporting document without type (e.g. read from UBL, which has none for BG-24) is 916 (CII-DT-021/022)
+            AdditionalReferencedDocumentTypeCode? typeCode = document.TypeCode
+                ?? (parentElement == "BG-24" ? AdditionalReferencedDocumentTypeCode.ReferenceDocument : (AdditionalReferencedDocumentTypeCode?)null);
+            if (typeCode.HasValue)
             {
-                _Writer.WriteElementString("ram", "TypeCode", EnumExtensions.EnumToString<AdditionalReferencedDocumentTypeCode>(document.TypeCode.Value));
+                _Writer.WriteElementString("ram", "TypeCode", typeCode.Value.EnumToString());
             }
 
             if (parentElement == "BG-24" || parentElement == "BG-X-3")

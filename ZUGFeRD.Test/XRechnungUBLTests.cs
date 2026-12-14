@@ -122,6 +122,78 @@ namespace ZUGFeRD.Test
         }
 
 
+        /// <summary>
+        /// UBL-SR-43: DocumentTypeCode and schemeID only for the invoiced object (130); BT-17 (type 50) is the OriginatorDocumentReference.
+        /// </summary>
+        [TestMethod]
+        [DataRow(InvoiceType.Invoice)]
+        [DataRow(InvoiceType.CreditNote)]
+        public void TestUblWriterWritesTenderReferenceAsOriginatorDocument(InvoiceType type)
+        {
+            InvoiceDescriptor desc = this._InvoiceProvider.CreateInvoice();
+            desc.Type = type;
+            desc.SpecifiedProcuringProject = new SpecifiedProcuringProject { ID = "P1", Name = "Project" };
+            desc.AddAdditionalReferencedDocument("ATT-1", AdditionalReferencedDocumentTypeCode.ReferenceDocument, name: "Timesheet", referenceTypeCode: ReferenceTypeCodes.AAB);
+            desc.AddAdditionalReferencedDocument("LOT-1", AdditionalReferencedDocumentTypeCode.PriceSalesCatalogueResponse);
+            desc.AddAdditionalReferencedDocument("OBJ-1", AdditionalReferencedDocumentTypeCode.InvoiceDataSheet, referenceTypeCode: ReferenceTypeCodes.AAB);
+
+            XDocument document = _SaveUblDocument(desc);
+            _AssertUblSchemaValid(document);
+            Assert.AreEqual("LOT-1", (string?)document.Root!.Element(Cac + "OriginatorDocumentReference")?.Element(Cbc + "ID"));
+            XElement[] references = document.Root!.Elements(Cac + "AdditionalDocumentReference").ToArray();
+            XElement attachment = references.Single(r => (string?)r.Element(Cbc + "ID") == "ATT-1");
+            Assert.IsNull(attachment.Element(Cbc + "DocumentTypeCode"));
+            Assert.IsNull(attachment.Element(Cbc + "ID")!.Attribute("schemeID"));
+            XElement invoicedObject = references.Single(r => (string?)r.Element(Cbc + "ID") == "OBJ-1");
+            Assert.AreEqual("130", (string?)invoicedObject.Element(Cbc + "DocumentTypeCode"));
+            Assert.AreEqual("AAB", (string?)invoicedObject.Element(Cbc + "ID")!.Attribute("schemeID"));
+            Assert.IsFalse(references.Any(r => (string?)r.Element(Cbc + "ID") == "LOT-1"));
+
+            using MemoryStream stream = new MemoryStream(Encoding.UTF8.GetBytes(document.ToString()));
+            InvoiceDescriptor loaded = InvoiceDescriptor.Load(stream);
+            Assert.AreEqual("P1", loaded.SpecifiedProcuringProject?.ID); // BT-11 stays the project on credit notes
+            Assert.AreEqual(AdditionalReferencedDocumentTypeCode.PriceSalesCatalogueResponse, loaded.AdditionalReferencedDocuments.Single(d => d.ID == "LOT-1").TypeCode);
+            CollectionAssert.AreEquivalent(new[] { "ATT-1", "LOT-1", "OBJ-1" }, loaded.AdditionalReferencedDocuments.Select(d => d.ID).ToArray());
+        }
+
+
+        /// <summary>
+        /// A UBL supporting document (BG-24) has no type code; in CII it is written with 916 (CII-DT-021/022).
+        /// </summary>
+        [TestMethod]
+        public void TestSupportingDocumentAndTenderReferenceSurviveUblCiiUbl()
+        {
+            InvoiceDescriptor desc = this._InvoiceProvider.CreateInvoice();
+            desc.AddAdditionalReferencedDocument("ATT-1", AdditionalReferencedDocumentTypeCode.ReferenceDocument, name: "Timesheet",
+                attachmentBinaryObject: new byte[] { 1, 2, 3 }, filename: "timesheet.pdf");
+            desc.AddAdditionalReferencedDocument("LOT-1", AdditionalReferencedDocumentTypeCode.PriceSalesCatalogueResponse);
+
+            XDocument ubl = _SaveUblDocument(desc);
+            using MemoryStream ublStream = new MemoryStream(Encoding.UTF8.GetBytes(ubl.ToString()));
+            InvoiceDescriptor fromUbl = InvoiceDescriptor.Load(ublStream);
+            Assert.IsNull(fromUbl.AdditionalReferencedDocuments.Single(d => d.ID == "ATT-1").TypeCode); // UBL has no type code for BG-24
+
+            using MemoryStream ciiStream = new MemoryStream();
+            fromUbl.Save(ciiStream, _Version, Profile.XRechnung, ZUGFeRDFormats.CII);
+            ciiStream.Position = 0;
+            XDocument cii = XDocument.Load(ciiStream);
+            XNamespace ram = "urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100";
+            XElement[] ciiReferences = cii.Descendants(ram + "AdditionalReferencedDocument").ToArray();
+            Assert.AreEqual("916", (string?)ciiReferences.Single(r => (string?)r.Element(ram + "IssuerAssignedID") == "ATT-1").Element(ram + "TypeCode"));
+            Assert.AreEqual("50", (string?)ciiReferences.Single(r => (string?)r.Element(ram + "IssuerAssignedID") == "LOT-1").Element(ram + "TypeCode"));
+
+            ciiStream.Position = 0;
+            InvoiceDescriptor fromCii = InvoiceDescriptor.Load(ciiStream);
+            XDocument ublAgain = _SaveUblDocument(fromCii);
+            _AssertUblSchemaValid(ublAgain);
+            Assert.AreEqual("LOT-1", (string?)ublAgain.Root!.Element(Cac + "OriginatorDocumentReference")?.Element(Cbc + "ID"));
+            XElement attachment = ublAgain.Root!.Elements(Cac + "AdditionalDocumentReference").Single();
+            Assert.AreEqual("ATT-1", (string?)attachment.Element(Cbc + "ID"));
+            Assert.IsNull(attachment.Element(Cbc + "DocumentTypeCode"));
+            Assert.AreEqual("AQID", (string?)attachment.Descendants(Cbc + "EmbeddedDocumentBinaryObject").Single());
+        }
+
+
         [TestMethod]
         [DataRow("no account")]
         [DataRow("no payment code")]
@@ -526,7 +598,6 @@ namespace ZUGFeRD.Test
             s.Close();
 
             desc.TradeLineItems.Clear();
-            desc.AdditionalReferencedDocuments.Clear();
 
             desc.AddTradeLineItem(
                 lineID: "1",

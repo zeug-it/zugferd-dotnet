@@ -226,6 +226,14 @@ namespace ZUGFeRD
                 _Writer.WriteEndElement(); // !ReceiptDocumentReference
             }
 
+            // BT-17 tender or lot reference (type 50, cardinality 0..1)
+            AdditionalReferencedDocument tenderReference = this._Descriptor.AdditionalReferencedDocuments
+                .FirstOrDefault(d => d.TypeCode == AdditionalReferencedDocumentTypeCode.PriceSalesCatalogueResponse && !string.IsNullOrWhiteSpace(d.ID));
+            if (isInvoice)
+            {
+                _writeOriginatorDocumentReference(tenderReference); // Invoice schema order: before ContractDocumentReference
+            }
+
             // ContractDocumentReference
             if (this._Descriptor.ContractReferencedDocument != null)
             {
@@ -236,21 +244,23 @@ namespace ZUGFeRD
 
             if (this._Descriptor.AdditionalReferencedDocuments.Count > 0)
             {
-                foreach (AdditionalReferencedDocument document in this._Descriptor.AdditionalReferencedDocuments)
+                foreach (AdditionalReferencedDocument document in this._Descriptor.AdditionalReferencedDocuments.Where(d => d != tenderReference))
                 {
+                    // UBL-SR-43: DocumentTypeCode and schemeID only for the invoiced object (BT-18, 130); BG-24 has no type code in UBL
+                    bool isInvoicedObject = document.TypeCode == AdditionalReferencedDocumentTypeCode.InvoiceDataSheet;
                     _Writer.WriteStartElement("cac", "AdditionalDocumentReference");
-                    _Writer.WriteStartElement("cbc", "ID"); // BT-18, BT-22
+                    _Writer.WriteStartElement("cbc", "ID"); // BT-18, BT-122
 
-                    if (document.ReferenceTypeCode.HasValue)
+                    if (isInvoicedObject && document.ReferenceTypeCode.HasValue)
                     {
                         _Writer.WriteAttributeString("schemeID", document.ReferenceTypeCode.Value.EnumToString()); // BT-18-1
                     }
 
                     _Writer.WriteValue(document.ID);
                     _Writer.WriteEndElement(); // !cbc:ID
-                    if (document.TypeCode.HasValue)
+                    if (isInvoicedObject)
                     {
-                        _Writer.WriteElementString("cbc", "DocumentTypeCode", EnumExtensions.EnumToString<AdditionalReferencedDocumentTypeCode>(document.TypeCode.Value));
+                        _Writer.WriteElementString("cbc", "DocumentTypeCode", document.TypeCode.Value.EnumToString());
                     }
                     _Writer.WriteOptionalElementString("cbc", "DocumentDescription", document.Name); // BT-123
 
@@ -298,6 +308,11 @@ namespace ZUGFeRD
                     _Writer.WriteElementString("cbc", "DocumentTypeCode", AdditionalReferencedDocumentTypeCode.PriceSalesCatalogueResponse.EnumToString());
                     _Writer.WriteEndElement(); // !AdditionalDocumentReference
                 }
+            }
+
+            if (!isInvoice)
+            {
+                _writeOriginatorDocumentReference(tenderReference); // CreditNote schema order: after AdditionalDocumentReference
             }
 
 
@@ -1287,6 +1302,19 @@ namespace ZUGFeRD
                 _Writer.WriteElementString("cbc", "TaxPointDate", _formatDate(taxPointDate.Value, false, true)); // BT-7
             }
         } // !_writeTaxPointDate()
+
+
+        private void _writeOriginatorDocumentReference(AdditionalReferencedDocument tenderReference)
+        {
+            if (tenderReference == null)
+            {
+                return;
+            }
+
+            _Writer.WriteStartElement("cac", "OriginatorDocumentReference");
+            _Writer.WriteElementString("cbc", "ID", tenderReference.ID); // BT-17
+            _Writer.WriteEndElement(); // !OriginatorDocumentReference
+        } // !_writeOriginatorDocumentReference()
 
 
         private void _writeIncludedReferencedProducts(ProfileAwareXmlTextWriter writer, List<IncludedReferencedProduct> includedReferencedProducts)
