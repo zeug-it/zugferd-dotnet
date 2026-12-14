@@ -982,6 +982,7 @@ namespace ZUGFeRD
             if (binaryObjectNode != null)
             {
                 document.Filename = binaryObjectNode.Attributes["filename"]?.InnerText;
+                document.MimeType = binaryObjectNode.Attributes["mimeCode"]?.InnerText;
                 document.AttachmentBinaryObject = DataTypeReader.ReadBinaryObject(binaryObjectNode.InnerText);
             }
 

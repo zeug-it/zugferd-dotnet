@@ -161,6 +161,7 @@ namespace ZUGFeRD
                 IssueDateTime = DataTypeReader.ReadFormattedIssueDateTime(node, "ram:FormattedIssueDateTime", nsmgr),
                 AttachmentBinaryObject = DataTypeReader.ReadBinaryObject(strBase64BinaryData),
                 Filename = XmlUtils.NodeAsString(node, "ram:AttachmentBinaryObject/@filename", nsmgr),
+                MimeType = XmlUtils.NodeAsString(node, "ram:AttachmentBinaryObject/@mimeCode", nsmgr, null),
                 ReferenceTypeCode = EnumExtensions.StringToNullableEnum<ReferenceTypeCodes>(XmlUtils.NodeAsString(node, "ram:ReferenceTypeCode", nsmgr)),
                 URIID = XmlUtils.NodeAsString(node, "ram:URIID", nsmgr, null),
                 LineID = XmlUtils.NodeAsString(node, "ram:LineID", nsmgr, null)

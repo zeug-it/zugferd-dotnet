@@ -524,7 +524,7 @@ namespace ZUGFeRD
                     {
                         _Writer.WriteStartElement("ram", "AttachmentBinaryObject", Profile.Comfort | Profile.Extended); // BT-125, BT-X-31
                         _Writer.WriteAttributeString("filename", document.Filename);
-                        _Writer.WriteAttributeString("mimeCode", MimeTypeMapper.GetMimeType(document.Filename));
+                        _Writer.WriteAttributeString("mimeCode", document.MimeType);
                         _Writer.WriteValue(Convert.ToBase64String(document.AttachmentBinaryObject));
                         _Writer.WriteEndElement(); // !AttachmentBinaryObject()
                     }

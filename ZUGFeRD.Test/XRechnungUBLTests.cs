@@ -240,6 +240,39 @@ namespace ZUGFeRD.Test
         }
 
 
+        /// <summary>
+        /// The source's mimeCode (BT-125-1) is kept through UBL -> model -> CII -> model -> UBL, even if the
+        /// filename suggests another type; without a mimeCode the type still follows the filename.
+        /// </summary>
+        [TestMethod]
+        [DataRow("image/png", "image/png")]
+        [DataRow(null, "application/xml")]
+        public void TestAttachmentMimeCodeSurvivesUblCiiUbl(string? sourceMimeCode, string expectedMimeCode)
+        {
+            InvoiceDescriptor desc = this._InvoiceProvider.CreateInvoice();
+            desc.AddAdditionalReferencedDocument("ATT-1", AdditionalReferencedDocumentTypeCode.ReferenceDocument,
+                attachmentBinaryObject: new byte[] { 1, 2, 3 }, filename: "x.xml");
+
+            XDocument ubl = _SaveUblDocument(desc);
+            ubl.Descendants(Cbc + "EmbeddedDocumentBinaryObject").Single().SetAttributeValue("mimeCode", sourceMimeCode);
+            using MemoryStream ublStream = new MemoryStream(Encoding.UTF8.GetBytes(ubl.ToString()));
+            InvoiceDescriptor fromUbl = InvoiceDescriptor.Load(ublStream);
+            Assert.AreEqual(expectedMimeCode, fromUbl.AdditionalReferencedDocuments.Single(d => d.ID == "ATT-1").MimeType);
+
+            using MemoryStream ciiStream = new MemoryStream();
+            fromUbl.Save(ciiStream, _Version, Profile.XRechnung, ZUGFeRDFormats.CII);
+            ciiStream.Position = 0;
+            XNamespace ram = "urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100";
+            Assert.AreEqual(expectedMimeCode, (string?)XDocument.Load(ciiStream).Descendants(ram + "AttachmentBinaryObject").Single().Attribute("mimeCode"));
+
+            ciiStream.Position = 0;
+            InvoiceDescriptor fromCii = InvoiceDescriptor.Load(ciiStream);
+            Assert.AreEqual(expectedMimeCode, fromCii.AdditionalReferencedDocuments.Single(d => d.ID == "ATT-1").MimeType);
+            XDocument ublAgain = _SaveUblDocument(fromCii);
+            Assert.AreEqual(expectedMimeCode, (string?)ublAgain.Descendants(Cbc + "EmbeddedDocumentBinaryObject").Single().Attribute("mimeCode"));
+        }
+
+
         [TestMethod]
         [DataRow("no account")]
         [DataRow("no payment code")]

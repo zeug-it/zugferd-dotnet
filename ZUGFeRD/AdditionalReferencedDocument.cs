@@ -75,8 +75,14 @@ namespace ZUGFeRD
 
         /// <summary>
         /// MimeType of the attached document embedded as binary object.
+        /// If not set, it is derived from the filename.
         /// BT-125-1
         /// </summary>
-        public string MimeType => MimeTypeMapper.GetMimeType(Filename);
+        public string MimeType
+        {
+            get => String.IsNullOrWhiteSpace(_MimeType) ? MimeTypeMapper.GetMimeType(Filename) : _MimeType;
+            set => _MimeType = value;
+        }
+        private string _MimeType;
     }
 }

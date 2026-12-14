@@ -272,7 +272,7 @@ namespace ZUGFeRD
                         {
                             _Writer.WriteStartElement("cbc", "EmbeddedDocumentBinaryObject"); // BT-125
                             _Writer.WriteAttributeString("filename", document.Filename);
-                            _Writer.WriteAttributeString("mimeCode", MimeTypeMapper.GetMimeType(document.Filename));
+                            _Writer.WriteAttributeString("mimeCode", document.MimeType);
                             _Writer.WriteValue(Convert.ToBase64String(document.AttachmentBinaryObject));
                             _Writer.WriteEndElement(); // !cbc:EmbeddedDocumentBinaryObject
                         }
