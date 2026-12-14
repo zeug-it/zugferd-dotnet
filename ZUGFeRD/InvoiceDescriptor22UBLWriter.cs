@@ -1373,6 +1373,7 @@ namespace ZUGFeRD
         } // !_writeOptionalAmount()
 
 
+        // BR-CL-01 (EN16931-UBL-validation): the InvoiceTypeCode and CreditNoteTypeCode code lists.
         private bool _IsInvoiceAccordingToUBLSpecification(InvoiceType type)
         {
             switch (type)
@@ -1382,22 +1383,43 @@ namespace ZUGFeRD
                 case InvoiceType.MeteredServicesInvoice: // 82
                 case InvoiceType.DebitnoteRelatedToFinancialAdjustments: // 84
                 case InvoiceType.TaxNotification: // 102
+                case InvoiceType.InvoicingDataSheet: // 130
+                case InvoiceType.DirectPaymentValuation: // 202
+                case InvoiceType.ProvisionalPaymentValuation: // 203
+                case InvoiceType.PaymentValuation: // 204
+                case InvoiceType.InterimApplicationForPayment: // 211
                 case InvoiceType.FinalPaymentRequestBasedOnCompletionOfWork: // 218
                 case InvoiceType.PaymentRequestForCompletedUnits: // 219
+                case InvoiceType.PriceVariationInvoice: // 295
+                case InvoiceType.ProformaInvoice: // 325
                 case InvoiceType.PartialInvoice: // 326
                 case InvoiceType.CommercialInvoiceWithPackingList: // 331
                 case InvoiceType.Invoice: // 380
                 case InvoiceType.CommissionNote: // 382
                 case InvoiceType.DebitNote: // 383
                 case InvoiceType.Correction: // 384
+                case InvoiceType.ConsolidatedInvoice: // 385
                 case InvoiceType.PrepaymentInvoice: // 386
+                case InvoiceType.HireInvoice: // 387
                 case InvoiceType.TaxInvoice: // 388
                 case InvoiceType.SelfBilledInvoice: // 389
+                case InvoiceType.DelcredereInvoice: // 390
                 case InvoiceType.FactoredInvoice: // 393
+                case InvoiceType.LeaseInvoice: // 394
                 case InvoiceType.ConsignmentInvoice: // 395
+                case InvoiceType.DebitAdvice: // 456
+                case InvoiceType.ReversalOfDebit: // 457
+                case InvoiceType.SelfBilledCorrectiveInvoice: // 471
+                case InvoiceType.FactoredCorrectiveInvoice: // 472
+                case InvoiceType.SelfBilledFactoredCorrectiveInvoice: // 473
+                case InvoiceType.SelfPrepaymentInvoice: // 500
+                case InvoiceType.SelfBilledFactoredInvoice: // 501
+                case InvoiceType.SelfBilledDebitNote: // 527
                 case InvoiceType.ForwardersInvoiceDiscrepancyReport: // 553
                 case InvoiceType.InsurersInvoice: // 575
                 case InvoiceType.ForwardersInvoice: // 623
+                case InvoiceType.PortChargesDocuments: // 633
+                case InvoiceType.InvoiceInformation: // 751
                 case InvoiceType.FreightInvoice: // 780
                 case InvoiceType.ClaimNotification: // 817
                 case InvoiceType.ConsularInvoice: // 870
@@ -1407,8 +1429,16 @@ namespace ZUGFeRD
                     return true;
                 case InvoiceType.CreditNoteRelatedToGoodsOrServices: // 81
                 case InvoiceType.CreditNoteRelatedToFinancialAdjustments: // 83
+                case InvoiceType.SelfBilledCreditNote: // 261
+                case InvoiceType.ConsolidatedCreditNoteGoodsAndServices: // 262
+                case InvoiceType.CreditNoteForPriceVariation: // 296
+                case InvoiceType.DelcredereCreditNote: // 308
                 case InvoiceType.CreditNote: // 381
                 case InvoiceType.FactoredCreditNote: // 396
+                case InvoiceType.OcrPaymentCreditNote: // 420
+                case InvoiceType.ReversalOfCredit: // 458
+                case InvoiceType.SelfBilledFactoredCreditNote: // 502
+                case InvoiceType.PrepaymentCreditNoteCorrected: // 503
                 case InvoiceType.ForwardersCreditNote: // 532
                     return false;
                 default:

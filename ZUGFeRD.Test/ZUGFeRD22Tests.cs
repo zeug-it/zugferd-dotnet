@@ -1160,6 +1160,28 @@ namespace ZUGFeRD.Test
             Assert.AreEqual(desc.LineTotalAmount, 1445.98m);
         } // !TestReferenceXRechnung1CII()
 
+        /// <summary>
+        /// BR-DE-17 is only a warning in XRechnung 3.0.2; every EN 16931 type (BR-CL-01) is written and read back.
+        /// </summary>
+        [TestMethod]
+        [DataRow(ZUGFeRDVersion.Version23, InvoiceType.PaymentValuation)] // 204
+        [DataRow(ZUGFeRDVersion.Version23, InvoiceType.DebitNote)] // 383
+        [DataRow(ZUGFeRDVersion.Version23, InvoiceType.SelfBilledDebitNote)] // 527
+        [DataRow(ZUGFeRDVersion.Version252, InvoiceType.PaymentValuation)]
+        [DataRow(ZUGFeRDVersion.Version252, InvoiceType.DebitNote)]
+        [DataRow(ZUGFeRDVersion.Version252, InvoiceType.SelfBilledDebitNote)]
+        public void TestXRechnungCIIAcceptsTypesOutsideBRDE17(ZUGFeRDVersion version, InvoiceType type)
+        {
+            InvoiceDescriptor desc = this._InvoiceProvider.CreateInvoice();
+            desc.Type = type;
+
+            using MemoryStream ms = new MemoryStream();
+            desc.Save(ms, version, Profile.XRechnung);
+            ms.Seek(0, SeekOrigin.Begin);
+            Assert.AreEqual(type, InvoiceDescriptor.Load(ms).Type);
+        } // !TestXRechnungCIIAcceptsTypesOutsideBRDE17()
+
+
         [TestMethod]
         public void TestElectronicAddress()
         {
