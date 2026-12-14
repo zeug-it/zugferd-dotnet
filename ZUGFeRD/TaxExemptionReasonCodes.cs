@@ -23,7 +23,7 @@ namespace ZUGFeRD
 {
     /// <summary>
     /// VATEX code from PEPPOL BIS Billing 3.0 / EN16931 (CEF).
-    /// Source : https://docs.peppol.eu/poacc/billing/3.0/codelist/vatex/ (May/Nov 2025 releases).
+    /// Source : https://docs.peppol.eu/poacc/billing/3.0/codelist/vatex/ (May 2026 release).
     /// </summary>
     public enum TaxExemptionReasonCodes
     {
@@ -197,6 +197,12 @@ namespace ZUGFeRD
         /// </remarks>
         [EnumStringValue("VATEX-EU-132-1Q")]
         VATEX_EU_132_1Q,
+
+        /// <summary>
+        /// Exempt based on article 135, section 1 of Council Directive 2006/112/EC
+        /// </summary>
+        [EnumStringValue("VATEX-EU-135-1")]
+        VATEX_EU_135_1,
 
         /// <summary>
         /// Exempt based on article 143 of Council Directive 2006/112/EC

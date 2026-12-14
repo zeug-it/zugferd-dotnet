@@ -70,5 +70,11 @@ namespace ZUGFeRD.Test
                 Assert.AreEqual(value, RoundTrip(value, code));
             }
         }
+
+        [TestMethod]
+        public void TaxExemptionReasonCodes_Vatex_EU_135_1_RoundTrip()
+        {
+            Assert.AreEqual(TaxExemptionReasonCodes.VATEX_EU_135_1, RoundTrip(TaxExemptionReasonCodes.VATEX_EU_135_1, "VATEX-EU-135-1"));
+        }
     }
 }
