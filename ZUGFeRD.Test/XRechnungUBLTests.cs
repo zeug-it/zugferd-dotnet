@@ -405,6 +405,30 @@ namespace ZUGFeRD.Test
         }
 
 
+        /// <summary>
+        /// BR-CL-01 (EN16931-UBL-validation.xsl, XRechnung 3.0.2 configuration): the code lists for InvoiceTypeCode and CreditNoteTypeCode.
+        /// Every InvoiceType is written with the matching root element and read back as the same type.
+        /// </summary>
+        [TestMethod]
+        public void TestUblWriterAcceptsAllEN16931InvoiceTypes()
+        {
+            string[] creditNoteCodes = "81 83 261 262 296 308 381 396 420 458 502 503 532".Split(' ');
+            foreach (InvoiceType type in Enum.GetValues<InvoiceType>())
+            {
+                InvoiceDescriptor desc = this._InvoiceProvider.CreateInvoice();
+                desc.Type = type;
+
+                XDocument document = _SaveUblDocument(desc);
+                string root = document.Root!.Name.LocalName;
+                string code = document.Root.Element(Cbc + root + "TypeCode")!.Value;
+                Assert.AreEqual(creditNoteCodes.Contains(code) ? "CreditNote" : "Invoice", root, code);
+
+                using MemoryStream stream = new MemoryStream(Encoding.UTF8.GetBytes(document.ToString()));
+                Assert.AreEqual(type, InvoiceDescriptor.Load(stream).Type, code);
+            }
+        }
+
+
         private XDocument _SaveUblDocument(InvoiceDescriptor descriptor)
         {
             using MemoryStream stream = new MemoryStream();
