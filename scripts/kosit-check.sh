@@ -12,6 +12,15 @@
 # Gate: only outputs whose original (source) is accepted by the validator count; an output of an
 # input that KoSIT already rejects says nothing about the writer. The validator exit code is not
 # used (it is the number of rejections modulo 256); the reports are evaluated instead.
+# The scenario that accepted the source narrows the gate further:
+# - "XRechnung Extension" scenario (e.g. BG-DEX-09 third-party payment, sub invoice lines): the
+#   source uses extension content that the plain targets cannot carry; none of its outputs is gated.
+# - no XRechnung scenario (plain EN 16931): its *_XRechnung_* outputs are not gated, since the source
+#   lacks XRechnung mandatory data (e.g. BR-DE-2); its Comfort outputs are.
+# - scripts/kosit-accepted.tsv lists rule IDs that are accepted when converting between syntaxes:
+#   <rule ID><TAB><source syntax>><target syntax><TAB><reason>, e.g. BR-E-01<TAB>UBL>CII<TAB>...
+#   The source syntax comes from its scenario name, the target syntax from the output name. Accepted
+#   findings are neither new findings nor baseline entries; an entry that matches nothing is reported.
 #
 # Rule IDs: the @code of every rep:message whose effective level is error. The effective level is the
 # scenario's customLevel for that code if one is set, else the message @level: the report keeps the
@@ -19,7 +28,7 @@
 # customLevel and rejects on it, while BR-CL-21/23 are lowered to warning. So the IDs are exactly the
 # causes of a rejection; warnings and information messages (e.g. BR-DE-TMP-32) are not tracked. A
 # rejected output without such a message is recorded as NO-SCENARIO (no scenario matched) or REJECTED.
-# A target output not written for an accepted source is MISSING[:exception type from _failures.txt];
+# A gated target output that was not written is MISSING[:exception type from _failures.txt];
 # an *_XRechnung_* output whose matched scenario name lacks "XRechnung" is WRONG-SCENARIO.
 # XSD errors are tracked by their code (e.g. cvc-complex-type.2.4.a), not by element.
 #
@@ -45,6 +54,10 @@ esac
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 baseline=$root/scripts/kosit-baseline.tsv
+accepted=$root/scripts/kosit-accepted.tsv
+# a malformed entry would silently accept nothing or everything
+awk -F '\t' '!/^#/ && (NF != 3 || $1 == "" || $2 !~ /^(CII|UBL)>(CII|UBL)$/ || $3 == "") { print FILENAME ":" FNR ": expected <rule ID><TAB><CII|UBL>><CII|UBL><TAB><reason>" >"/dev/stderr"; bad = 1 }
+  END { exit bad }' "$accepted"
 JAVA=${JAVA:-java}
 KOSIT_DIR=${KOSIT_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/kosit}
 if [ -n "${KOSIT_WORK:-}" ]; then
@@ -103,11 +116,14 @@ if [ "$inputs" -eq 0 ] || [ "$reports" -ne "$inputs" ]; then
   exit 1
 fi
 
-# one line per report: "S <name> accept|reject" and "F <name> <rule ID>" per finding
+# one line per report: "S <name> accept|reject <scenario class> <syntax>" and "F <name> <rule ID>" per
+# finding; scenario class: ext (XRechnung Extension), xr (other XRechnung), en (EN 16931 only), none
 find "$work/out" -name '*-report.xml' -exec awk '
   function flush(   i, c, lvl, found, errors) {
     if (name == "") return
-    print "S", name, status
+    print "S", name, status, \
+      (noscenario ? "none" : scenario ~ /XRechnung Extension/ ? "ext" : scenario ~ /XRechnung/ ? "xr" : "en"), \
+      (scenario ~ /UBL/ ? "UBL" : scenario ~ /CII/ ? "CII" : "-")
     for (i = 1; i <= nmsg; i++) {
       c = msgcode[i]; lvl = (c in custom) ? custom[c] : msglevel[i]
       if (lvl == "error" && !(c in found)) { found[c] = 1; errors++; print "F", name, c }
@@ -148,58 +164,66 @@ find "$work/out" -name '*-report.xml' -exec awk '
 # an empty, truncated or reformatted report has no status line or no accept/reject status
 statuses=$(grep -c '^S ' "$work/parsed.txt" || true)
 unknown=$(awk '$1 == "S" && $3 != "accept" && $3 != "reject" { print $2 }' "$work/parsed.txt")
-accepted_sources=$(grep -c '^S [^ ]*_source accept$' "$work/parsed.txt" || true)
+accepted_sources=$(grep -c '^S [^ ]*_source accept ' "$work/parsed.txt" || true)
 if [ "$statuses" -ne "$inputs" ] || [ -n "$unknown" ] || [ "$accepted_sources" -eq 0 ]; then
   echo "error: $statuses report statuses for $inputs inputs, $accepted_sources accepted sources" >&2
   [ -z "$unknown" ] || { echo "reports without accept/reject:" >&2; echo "$unknown" | sed 's/^/  /' >&2; }
   exit 1
 fi
 
-# findings of outputs whose source is accepted, one line per (output, rule ID); a target output that
-# was not written is MISSING, with the exception type from _failures.txt if the test recorded one
+# findings of gated outputs, one line per (output, rule ID); a gated target output that was not
+# written is MISSING, with the exception type from _failures.txt if the test recorded one
 failures=$work/golden/_failures.txt
 [ -f "$failures" ] || failures=/dev/null
-awk -v targets="$TARGETS" -v failures="$failures" '
+summary=$work/summary.txt
+awk -v targets="$TARGETS" -v failures="$failures" -v accepted="$accepted" -v summary="$summary" -v unused="$work/accepted-unused.tsv" '
   BEGIN { n = split(targets, t, " "); for (i = 1; i <= n; i++) target[t[i]] = 1 }
+  FILENAME == accepted { if (!/^#/) { split($0, f, "\t"); acc[f[1] "\t" f[2]] = 0 }; next }
   FILENAME == failures { if ($2 == "load") loadfail[$1] = $3; else fail[$1] = $2; next }
-  $1 == "S" { status[$2] = $3; next }
-  { finding[NR] = $2 "\t" $3; owner[NR] = $2 }
+  $1 == "S" { status[$2] = $3; class[$2] = $4; syntax[$2] = $5; next }
+  { finding[NR] = $3; owner[NR] = $2 }
+  # why an output of an accepted source is not gated, "" if it is
+  function skip(key, tgt,   c) {
+    c = class[key "_source"]
+    if (c == "ext") return "extension"
+    if (tgt ~ /_XRechnung_/ && c != "xr") return "xrechnung"
+    return ""
+  }
   END {
     for (i in finding) {
       split(owner[i], p, "_"); key = p[1]; tgt = substr(owner[i], length(key) + 2)
-      if ((tgt in target) && status[key "_source"] == "accept") print finding[i]
+      if (!(tgt in target) || status[key "_source"] != "accept" || skip(key, tgt) != "") continue
+      a = finding[i] "\t" syntax[key "_source"] ">" substr(tgt, length(tgt) - 2)
+      if (a in acc) { acc[a]++; nacc++; continue }
+      print owner[i] "\t" finding[i]
     }
     for (s in status) {
-      if (status[s] != "accept" || s !~ /_source$/) continue
+      if (s !~ /_source$/) continue
+      if (status[s] != "accept") { src["reject"]++; continue }
+      src["accept"]++; src[class[s]]++
       key = substr(s, 1, length(s) - 7)
       for (tgt in target) {
-        o = key "_" tgt
-        if (o in status) continue
+        o = key "_" tgt; why = skip(key, tgt)
+        if (why != "") { notgated[why]++; continue }
+        if (o in status) { out[status[o]]++; continue }
         why = (key in loadfail) ? loadfail[key] : fail[o]
         print o "\tMISSING" (why == "" ? "" : ":" why)
       }
     }
+    for (a in acc) if (!acc[a]) print a >unused
+    printf "sources: %d accepted (%d XRechnung, %d XRechnung Extension, %d EN 16931 only), %d rejected\n", \
+      src["accept"], src["xr"], src["ext"], src["en"], src["reject"] >summary
+    printf "gated outputs: %d accepted, %d rejected; not gated: %d of extension sources, %d XRechnung outputs of EN 16931 sources\n", \
+      out["accept"], out["reject"], notgated["extension"], notgated["xrechnung"] >summary
+    printf "accepted findings (kosit-accepted.tsv): %d\n", nacc >summary
   }
-' "$failures" "$work/parsed.txt" | LC_ALL=C sort -u >"$work/current-pairs.tsv"
-
-summary=$work/summary.txt
-awk -v targets="$TARGETS" '
-  BEGIN { n = split(targets, t, " "); for (i = 1; i <= n; i++) target[t[i]] = 1 }
-  $1 == "S" { status[$2] = $3 }
-  END {
-    for (name in status) {
-      split(name, p, "_"); key = p[1]; tgt = substr(name, length(key) + 2)
-      if (tgt == "source") { src[status[name]]++; continue }
-      if (status[key "_source"] != "accept") { skipped++; continue }
-      out[status[name]]++
-    }
-    printf "sources: %d accepted, %d rejected\n", src["accept"], src["reject"]
-    printf "outputs of accepted sources: %d accepted, %d rejected; outputs of rejected sources skipped: %d\n", \
-      out["accept"], out["reject"], skipped
-  }
-' "$work/parsed.txt" >"$summary"
-echo "golden test failures: $(wc -l <"$failures" | tr -d ' '); missing target outputs of accepted sources: $(grep -c "$(printf '\t')MISSING" "$work/current-pairs.tsv" || true)" >>"$summary"
+' "$accepted" "$failures" "$work/parsed.txt" | LC_ALL=C sort -u >"$work/current-pairs.tsv"
+echo "golden test failures: $(wc -l <"$failures" | tr -d ' '); missing gated target outputs: $(grep -c "$(printf '\t')MISSING" "$work/current-pairs.tsv" || true)" >>"$summary"
 echo "findings (output, rule ID): $(wc -l <"$work/current-pairs.tsv" | tr -d ' ')" >>"$summary"
+if [ -s "$work/accepted-unused.tsv" ]; then
+  echo "notice: entries of scripts/kosit-accepted.tsv that matched no finding; remove them:"
+  LC_ALL=C sort "$work/accepted-unused.tsv" | sed 's/^/  /'
+fi
 
 if $update; then
   # one line per output: name<TAB>rule IDs, comma-separated
