@@ -57,6 +57,56 @@ namespace ZUGFeRD.Test
 
 
         [TestMethod]
+        public void TestUblWriterWritesAddressLinesInSchemaOrder()
+        {
+            InvoiceDescriptor desc = this._InvoiceProvider.CreateInvoice();
+            desc.Seller.Street2 = "Hinterhaus";
+            desc.Seller.AddressLine3 = "3. OG";
+            desc.Seller.CountrySubdivisionName = "Bayern";
+            desc.ShipTo = new Party
+            {
+                Name = "Lager",
+                Street = "Lagerweg 1",
+                Street2 = "Tor 4",
+                AddressLine3 = "Rampe B",
+                City = "Augsburg",
+                Postcode = "86150",
+                CountrySubdivisionName = "Bayern",
+                Country = CountryCodes.DE
+            };
+
+            XDocument document = _SaveUblDocument(desc);
+            _AssertUblSchemaValid(document);
+            string[] expected = { "StreetName", "AdditionalStreetName", "CityName", "PostalZone", "CountrySubentity", "AddressLine", "Country" };
+            XElement sellerAddress = document.Root!.Element(Cac + "AccountingSupplierParty")!.Descendants(Cac + "PostalAddress").Single();
+            CollectionAssert.AreEqual(expected, sellerAddress.Elements().Select(e => e.Name.LocalName).ToArray());
+            XElement deliveryAddress = document.Descendants(Cac + "DeliveryLocation").Single().Element(Cac + "Address")!;
+            CollectionAssert.AreEqual(expected, deliveryAddress.Elements().Select(e => e.Name.LocalName).ToArray());
+
+            using MemoryStream stream = new MemoryStream(Encoding.UTF8.GetBytes(document.ToString()));
+            InvoiceDescriptor loaded = InvoiceDescriptor.Load(stream);
+            Assert.AreEqual("3. OG", loaded.Seller.AddressLine3);
+            Assert.AreEqual("Tor 4", loaded.ShipTo.Street2);
+            Assert.AreEqual("Rampe B", loaded.ShipTo.AddressLine3);
+        }
+
+
+        [TestMethod]
+        public void TestUblWriterWritesCardAccountNetworkId()
+        {
+            InvoiceDescriptor desc = this._InvoiceProvider.CreateInvoice();
+            desc.SetPaymentMeansBankCard("123", "Mustermann");
+
+            XDocument document = _SaveUblDocument(desc);
+            _AssertUblSchemaValid(document);
+            XElement card = document.Descendants(Cac + "CardAccount").Single();
+            CollectionAssert.AreEqual(new[] { "PrimaryAccountNumberID", "NetworkID", "HolderName" },
+                card.Elements().Select(e => e.Name.LocalName).ToArray());
+            Assert.AreEqual("mapped-from-cii", card.Element(Cbc + "NetworkID")!.Value);
+        }
+
+
+        [TestMethod]
         public void TestUblWriterUsesDocumentReferenceForCreditNoteProject()
         {
             InvoiceDescriptor desc = this._InvoiceProvider.CreateInvoice();

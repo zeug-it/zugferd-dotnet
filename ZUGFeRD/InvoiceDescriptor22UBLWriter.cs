@@ -344,10 +344,11 @@ namespace ZUGFeRD
                     }
                     _Writer.WriteStartElement("cac", "Address");
                     _Writer.WriteOptionalElementString("cbc", "StreetName", this._Descriptor.ShipTo.Street);
-                    _Writer.WriteOptionalElementString("cbc", "AdditionalStreetName", this._Descriptor.ShipTo.AddressLine3);
+                    _Writer.WriteOptionalElementString("cbc", "AdditionalStreetName", this._Descriptor.ShipTo.Street2);
                     _Writer.WriteOptionalElementString("cbc", "CityName", this._Descriptor.ShipTo.City);
                     _Writer.WriteOptionalElementString("cbc", "PostalZone", this._Descriptor.ShipTo.Postcode);
                     _Writer.WriteOptionalElementString("cbc", "CountrySubentity", this._Descriptor.ShipTo.CountrySubdivisionName);
+                    _WriteAddressLine(_Writer, this._Descriptor.ShipTo.AddressLine3);
                     _Writer.WriteStartElement("cac", "Country");
                     if (this._Descriptor.ShipTo.Country.HasValue)
                     {
@@ -409,6 +410,8 @@ namespace ZUGFeRD
                 {
                     _Writer.WriteStartElement("cac", "CardAccount");
                     _Writer.WriteElementString("cbc", "PrimaryAccountNumberID", card.Id);
+                    // NetworkID is mandatory in UBL but has no CII/EN 16931 counterpart; constant as in the KoSIT test suite
+                    _Writer.WriteElementString("cbc", "NetworkID", "mapped-from-cii");
                     _Writer.WriteOptionalElementString("cbc", "HolderName", card.CardholderName);
                     _Writer.WriteEndElement(); // !CardAccount
                 }
@@ -981,6 +984,22 @@ namespace ZUGFeRD
         } // !_WriteCommodityClassification()
 
 
+        /// <summary>
+        /// Writes cac:AddressLine; UBL 2.1 AddressType expects it after CountrySubentity and before Country.
+        /// </summary>
+        private static void _WriteAddressLine(ProfileAwareXmlTextWriter writer, string line)
+        {
+            if (string.IsNullOrWhiteSpace(line))
+            {
+                return;
+            }
+
+            writer.WriteStartElement("cac", "AddressLine");
+            writer.WriteElementString("cbc", "Line", line);
+            writer.WriteEndElement(); //!AddressLine
+        }
+
+
         private void _writeOptionalParty(ProfileAwareXmlTextWriter writer, PartyTypes partyType, Party party, Contact contact = null, ElectronicAddress ElectronicAddress = null, List<TaxRegistration> taxRegistrations = null)
         {
             // filter according to https://github.com/stephanstapel/ZUGFeRD-csharp/pull/221
@@ -1134,15 +1153,10 @@ namespace ZUGFeRD
                 writer.WriteStartElement("cac", "PostalAddress");
                 _Writer.WriteOptionalElementString("cbc", "StreetName", party.Street);
                 _Writer.WriteOptionalElementString("cbc", "AdditionalStreetName", party.Street2);
-                if (!string.IsNullOrWhiteSpace(party.AddressLine3))
-                {
-                    writer.WriteStartElement("cac", "AddressLine");
-                    _Writer.WriteOptionalElementString("cbc", "Line", party.AddressLine3);
-                    writer.WriteEndElement(); //!AddressLine
-                }
                 _Writer.WriteElementString("cbc", "CityName", party.City);
                 _Writer.WriteElementString("cbc", "PostalZone", party.Postcode);
                 _Writer.WriteOptionalElementString("cbc", "CountrySubentity", party.CountrySubdivisionName);
+                _WriteAddressLine(writer, party.AddressLine3);
 
                 writer.WriteStartElement("cac", "Country");
                 if (party.Country.HasValue)
