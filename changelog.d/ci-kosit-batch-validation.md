@@ -1,0 +1,5 @@
+## Add KoSIT batch check of the XRechnung and EN 16931 output
+
+- Add `scripts/kosit-check.sh`: validates the writer output for six targets (2.3 Comfort/XRechnung in CII and UBL, 2.5.2 Comfort/XRechnung CII) with KoSIT validator 1.6.3 and configuration 2026-08-31 (XRechnung 3.0.2), both pinned by SHA-256. Only outputs whose source the validator accepts count; the rejection rule IDs, target outputs the writer did not produce (`MISSING`) and XRechnung outputs matched by a non-XRechnung scenario (`WRONG-SCENARIO`) are ratcheted against `scripts/kosit-baseline.tsv` (1185 lines at introduction: 925 rejected and 260 missing outputs). New findings fail, fixed ones are reported; incomplete reports abort the check.
+- Golden output tests copy each source, also one that fails to load, next to its outputs when `GOLDEN_OUT` is set.
+- Add the `KoSIT` pull request workflow (path filter, not a required check). Before: no KoSIT check; existing `.NET` workflow 2 min 38 s to 3 min 46 s. New workflow on hosted CI: 7 min 13 s (first run); local run 2 min 34 s to 2 min 42 s (macOS, .NET 10 roll-forward, Java 27).

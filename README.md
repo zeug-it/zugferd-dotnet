@@ -19,7 +19,7 @@ For ZUGFeRD 2.x and Factur-X, choose `Profile.Comfort` for EN 16931. Minimum and
 
 Selected ZUGFeRD 2.4 / Factur-X 1.08 samples also load through the shared reader. The library has no dedicated writer for that release.
 
-A successful read or write can still lose fields or produce invalid output. Check production XML against the target schema and business rules; the optional [Schematron validation module](ZUGFeRD.Validation/README.md) provides the bundled business-rule checks. In particular, the PDF output needs independent PDF/A validation. The [audit backlog](https://github.com/zeug-it/zugferd-dotnet/issues/77) tracks known problems.
+A successful read or write can still lose fields or produce invalid output. Check production XML against the target schema and business rules; the optional [Schematron validation module](ZUGFeRD.Validation/README.md) provides the bundled business-rule checks. That module checks Factur-X 2.5.2 CII in all five profiles with the FeRD Schematron. Separately, CI runs the [KoSIT validator](scripts/kosit-check.sh) over the writer output for XRechnung 3.0 and EN 16931 in CII and UBL, including the XSD; Factur-X MINIMUM, BASIC WL, BASIC and EXTENDED have no KoSIT scenario. In particular, the PDF output needs independent PDF/A validation. The [audit backlog](https://github.com/zeug-it/zugferd-dotnet/issues/77) tracks known problems.
 
 ## Installation
 

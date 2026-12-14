@@ -27,7 +27,8 @@ namespace ZUGFeRD.Test
     /// <summary>
     /// Writes every invoice XML of demodata/ and documentation/ in every version, profile and format
     /// into the directory named by the environment variable GOLDEN_OUT, so two builds can be compared
-    /// with <c>diff -r</c>. Reported as inconclusive when GOLDEN_OUT is not set.
+    /// with <c>diff -r</c>. Each input is copied alongside as <c>{key}_source.xml</c>.
+    /// Reported as inconclusive when GOLDEN_OUT is not set.
     /// </summary>
     [TestClass]
     public class GoldenOutputTests
@@ -54,6 +55,9 @@ namespace ZUGFeRD.Test
                 byte[] source = File.ReadAllBytes(input);
                 // named by content hash, so renaming the data folders does not change the output names
                 string key = Convert.ToHexString(SHA256.HashData(source))[..16];
+                // the original next to its outputs, also when it does not load, so an external validator
+                // can tell input from output defects
+                File.WriteAllBytes(Path.Combine(outDir, key + "_source.xml"), source);
                 try
                 {
                     InvoiceDescriptor.Load(new MemoryStream(source));

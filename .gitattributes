@@ -5,3 +5,7 @@
 # to native line endings on checkout.
 *.cs text
 *.xml text
+
+# shell scripts run on Linux and macOS only
+*.sh text eol=lf
+*.tsv text eol=lf
