@@ -46,11 +46,11 @@ public sealed class VeraPdfA3VerifierTests
             File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
             using var source = File.OpenRead(PdfA3PreservationTests.Fixture);
             var verifier = new VeraPdfA3Verifier(path, TimeSpan.FromMilliseconds(100));
-            await Assert.ThrowsExceptionAsync<TimeoutException>(() => verifier.IsPdfA3BAsync(source, CancellationToken.None));
+            await Assert.ThrowsExactlyAsync<TimeoutException>(() => verifier.IsPdfA3BAsync(source, CancellationToken.None));
             source.Position = 0;
             using var cancelled = new CancellationTokenSource();
             cancelled.Cancel();
-            await Assert.ThrowsExceptionAsync<OperationCanceledException>(() => verifier.IsPdfA3BAsync(source, cancelled.Token));
+            await Assert.ThrowsExactlyAsync<OperationCanceledException>(() => verifier.IsPdfA3BAsync(source, cancelled.Token));
         }
         finally { File.Delete(path); }
     }
@@ -67,7 +67,7 @@ public sealed class VeraPdfA3VerifierTests
     [TestMethod]
     public void ValidatorReportRejectsDtd()
     {
-        Assert.ThrowsException<System.Xml.XmlException>(() => VeraPdfA3Verifier.IsCompliantReport(
+        Assert.ThrowsExactly<System.Xml.XmlException>(() => VeraPdfA3Verifier.IsCompliantReport(
             "<!DOCTYPE report [<!ELEMENT report ANY>]><report/>"));
     }
 

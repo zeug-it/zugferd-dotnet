@@ -38,7 +38,7 @@ public sealed class PdfA3PreservationTests
         using var source = File.OpenRead(Fixture);
         using var target = new MemoryStream(new byte[] { 1, 2, 3 });
         var verifier = new ProbeVerifier(false);
-        await Assert.ThrowsExceptionAsync<InvalidDataException>(() => InvoicePdfProcessor.SaveToPdfA3Async(
+        await Assert.ThrowsExactlyAsync<InvalidDataException>(() => InvoicePdfProcessor.SaveToPdfA3Async(
             target, ZUGFeRDVersion.Version252, Profile.Basic, ZUGFeRDFormats.CII, source,
             new InvoiceProvider().CreateInvoice(), verifier));
         CollectionAssert.AreEqual(new byte[] { 1, 2, 3 }, target.ToArray());
@@ -84,7 +84,7 @@ public sealed class PdfA3PreservationTests
         using var source = File.OpenRead(Fixture);
         using var target = new MemoryStream(new byte[] { 1, 2, 3 });
         target.Position = 2;
-        await Assert.ThrowsExceptionAsync<InvalidDataException>(() => InvoicePdfProcessor.SaveToPdfA3Async(
+        await Assert.ThrowsExactlyAsync<InvalidDataException>(() => InvoicePdfProcessor.SaveToPdfA3Async(
             target, ZUGFeRDVersion.Version252, Profile.Basic, ZUGFeRDFormats.CII, source,
             new InvoiceProvider().CreateInvoice(), new SequenceVerifier()));
         Assert.AreEqual(2L, target.Position);
@@ -182,7 +182,7 @@ public sealed class PdfA3PreservationTests
         });
         using var target = new MemoryStream();
         target.Write(new byte[] { 7, 8 });
-        var error = await Assert.ThrowsExceptionAsync<NotSupportedException>(() => InvoicePdfProcessor.SaveToPdfA3Async(target,
+        var error = await Assert.ThrowsExactlyAsync<NotSupportedException>(() => InvoicePdfProcessor.SaveToPdfA3Async(target,
             ZUGFeRDVersion.Version252, Profile.Basic, ZUGFeRDFormats.CII, source,
             new InvoiceProvider().CreateInvoice(), new ProbeVerifier(true)));
         StringAssert.Contains(error.Message, reason);
@@ -264,7 +264,7 @@ public sealed class PdfA3PreservationTests
         using var source = new MemoryStream();
         using var target = new MemoryStream(new byte[] { 4, 5 });
         var verifier = new ProbeVerifier(true);
-        await Assert.ThrowsExceptionAsync<UnsupportedException>(() => InvoicePdfProcessor.SaveToPdfA3Async(target,
+        await Assert.ThrowsExactlyAsync<UnsupportedException>(() => InvoicePdfProcessor.SaveToPdfA3Async(target,
             version, profile, format, source, new InvoiceProvider().CreateInvoice(), verifier));
         Assert.AreEqual(0, verifier.Calls);
         CollectionAssert.AreEqual(new byte[] { 4, 5 }, target.ToArray());
@@ -276,7 +276,7 @@ public sealed class PdfA3PreservationTests
         using var shared = new MemoryStream(File.ReadAllBytes(Fixture));
         shared.Position = 7;
         byte[] before = shared.ToArray();
-        var error = await Assert.ThrowsExceptionAsync<ArgumentException>(() => InvoicePdfProcessor.SaveToPdfA3Async(shared,
+        var error = await Assert.ThrowsExactlyAsync<ArgumentException>(() => InvoicePdfProcessor.SaveToPdfA3Async(shared,
             ZUGFeRDVersion.Version252, Profile.Basic, ZUGFeRDFormats.CII, shared,
             new InvoiceProvider().CreateInvoice(), new ProbeVerifier(false)));
         Assert.AreEqual("pdfSourceStream", error.ParamName);
