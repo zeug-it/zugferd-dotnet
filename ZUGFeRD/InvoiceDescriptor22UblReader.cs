@@ -457,7 +457,14 @@ namespace ZUGFeRD
             // Read AdditionalReferencedDocument
             foreach (XmlNode node in doc.SelectNodes("//cac:AdditionalDocumentReference", nsmgr))
             {
-                retval.AdditionalReferencedDocuments.Add(_readDocumentReference(node, nsmgr));
+                AdditionalReferencedDocument document = _readDocumentReference(node, nsmgr);
+                if (!isInvoice && document.TypeCode == AdditionalReferencedDocumentTypeCode.PriceSalesCatalogueResponse)
+                {
+                    // BT-11 project reference on credit notes (type code 50); BT-17 is the OriginatorDocumentReference
+                    retval.SpecifiedProcuringProject = new SpecifiedProcuringProject { ID = document.ID, Name = String.Empty };
+                    continue;
+                }
+                retval.AdditionalReferencedDocuments.Add(document);
             }
 
             // BT-17 tender or lot reference, mapped like the CII binding (type code 50)
