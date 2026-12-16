@@ -273,6 +273,41 @@ namespace ZUGFeRD.Test
         }
 
 
+        /// <summary>
+        /// The payment means text (BT-82) is written as PaymentMeansCode/@name on every UBL PaymentMeans and
+        /// survives CII -> model -> UBL -> model -> CII (one value for all payment means, CII-SR-467/468).
+        /// </summary>
+        [TestMethod]
+        public void TestPaymentMeansTextSurvivesCiiUblCii()
+        {
+            InvoiceDescriptor desc = this._InvoiceProvider.CreateInvoice();
+            desc.AddCreditorFinancialAccount(iban: "DE75512108001245126199", bic: "SOGEDEFFXXX", name: "Kunden AG");
+
+            using MemoryStream ciiStream = new MemoryStream();
+            desc.Save(ciiStream, _Version, Profile.XRechnung, ZUGFeRDFormats.CII);
+            ciiStream.Position = 0;
+            InvoiceDescriptor fromCii = InvoiceDescriptor.Load(ciiStream);
+
+            XDocument ubl = _SaveUblDocument(fromCii);
+            XElement[] codes = ubl.Descendants(Cbc + "PaymentMeansCode").ToArray();
+            Assert.HasCount(2, codes);
+            Assert.IsTrue(codes.All(c => (string?)c.Attribute("name") == "Zahlung per SEPA Überweisung." && c.Value == "58"));
+
+            using MemoryStream ublStream = new MemoryStream(Encoding.UTF8.GetBytes(ubl.ToString()));
+            InvoiceDescriptor fromUbl = InvoiceDescriptor.Load(ublStream);
+            Assert.AreEqual("Zahlung per SEPA Überweisung.", fromUbl.PaymentMeans.Information);
+
+            using MemoryStream ciiAgain = new MemoryStream();
+            fromUbl.Save(ciiAgain, _Version, Profile.XRechnung, ZUGFeRDFormats.CII);
+            ciiAgain.Position = 0;
+            XNamespace ram = "urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100";
+            string?[] information = XDocument.Load(ciiAgain).Descendants(ram + "SpecifiedTradeSettlementPaymentMeans")
+                .Select(p => (string?)p.Element(ram + "Information")).ToArray();
+            Assert.HasCount(2, information);
+            Assert.IsTrue(information.All(i => i == "Zahlung per SEPA Überweisung."));
+        }
+
+
         [TestMethod]
         [DataRow("no account")]
         [DataRow("no payment code")]

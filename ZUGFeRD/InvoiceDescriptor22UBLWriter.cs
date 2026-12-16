@@ -403,7 +403,14 @@ namespace ZUGFeRD
                 _Writer.WriteStartElement("cac", "PaymentMeans");
                 if (paymentCode.HasValue)
                 {
-                    _Writer.WriteElementString("cbc", "PaymentMeansCode", paymentCode.Value.EnumToString());
+                    _Writer.WriteStartElement("cbc", "PaymentMeansCode");
+                    string paymentMeansText = this._Descriptor.PaymentMeans?.Information;
+                    if (!string.IsNullOrWhiteSpace(paymentMeansText))
+                    {
+                        _Writer.WriteAttributeString("name", paymentMeansText); // BT-82
+                    }
+                    _Writer.WriteValue(paymentCode.Value.EnumToString());
+                    _Writer.WriteEndElement(); // !PaymentMeansCode
                 }
 
                 if (creditNoteDueDate.HasValue)
