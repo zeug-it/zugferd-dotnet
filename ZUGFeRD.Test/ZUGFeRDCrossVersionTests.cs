@@ -304,6 +304,50 @@ namespace ZUGFeRD.Test
         } // !TestCreditorAccountWithoutInstitutionKeepsBicPairing()
 
 
+        /// <summary>
+        /// One payment means type, several creditor accounts: every profile with payment means writes one BG-16 per account
+        /// and reads each IBAN with its own BIC, also after a second save and load (issue 37).
+        /// Profiles without BT-86 (BASIC WL, 2.3 BASIC) keep the IBANs and drop the BICs.
+        /// </summary>
+        [TestMethod]
+        [DataRow(ZUGFeRDVersion.Version1, Profile.Basic, ZUGFeRDFormats.CII, true)]
+        [DataRow(ZUGFeRDVersion.Version1, Profile.Comfort, ZUGFeRDFormats.CII, true)]
+        [DataRow(ZUGFeRDVersion.Version1, Profile.Extended, ZUGFeRDFormats.CII, true)]
+        [DataRow(ZUGFeRDVersion.Version20, Profile.BasicWL, ZUGFeRDFormats.CII, false)]
+        [DataRow(ZUGFeRDVersion.Version20, Profile.Basic, ZUGFeRDFormats.CII, true)]
+        [DataRow(ZUGFeRDVersion.Version20, Profile.Comfort, ZUGFeRDFormats.CII, true)]
+        [DataRow(ZUGFeRDVersion.Version20, Profile.Extended, ZUGFeRDFormats.CII, true)]
+        [DataRow(ZUGFeRDVersion.Version23, Profile.BasicWL, ZUGFeRDFormats.CII, false)]
+        [DataRow(ZUGFeRDVersion.Version23, Profile.Basic, ZUGFeRDFormats.CII, false)]
+        [DataRow(ZUGFeRDVersion.Version23, Profile.Comfort, ZUGFeRDFormats.CII, true)]
+        [DataRow(ZUGFeRDVersion.Version23, Profile.Extended, ZUGFeRDFormats.CII, true)]
+        [DataRow(ZUGFeRDVersion.Version23, Profile.XRechnung, ZUGFeRDFormats.CII, true)]
+        [DataRow(ZUGFeRDVersion.Version23, Profile.XRechnung1, ZUGFeRDFormats.CII, true)]
+        [DataRow(ZUGFeRDVersion.Version23, Profile.XRechnung, ZUGFeRDFormats.UBL, true)]
+        [DataRow(ZUGFeRDVersion.Version252, Profile.Comfort, ZUGFeRDFormats.CII, true)]
+        [DataRow(ZUGFeRDVersion.Version252, Profile.Extended, ZUGFeRDFormats.CII, true)]
+        public void TestMultipleCreditorAccountsRoundTripPaired(ZUGFeRDVersion version, Profile profile, ZUGFeRDFormats format, bool writesBic)
+        {
+            InvoiceDescriptor desc = this._InvoiceProvider.CreateInvoice();
+            _SetXRechnungRouting(desc);
+            desc.CreditorBankAccounts.Clear();
+            desc.AddCreditorFinancialAccount(iban: "DE02120300000000202051", bic: "BYLADEM1001");
+            desc.AddCreditorFinancialAccount(iban: "FR7630006000011234567890189", bic: null);
+            desc.AddCreditorFinancialAccount(iban: "AT611904300234573201", bic: "BKAUATWW");
+
+            InvoiceDescriptor loaded = _LoadFromString(_saveToString(desc, version, profile, format));
+            InvoiceDescriptor reloaded = _LoadFromString(_saveToString(loaded, version, profile, format));
+
+            string[] expectedIbans = ["DE02120300000000202051", "FR7630006000011234567890189", "AT611904300234573201"];
+            string[] expectedBics = writesBic ? ["BYLADEM1001", "", "BKAUATWW"] : ["", "", ""];
+            foreach (InvoiceDescriptor invoice in new[] { loaded, reloaded })
+            {
+                CollectionAssert.AreEqual(expectedIbans, invoice.CreditorBankAccounts.Select(a => a.IBAN).ToArray());
+                CollectionAssert.AreEqual(expectedBics, invoice.CreditorBankAccounts.Select(a => a.BIC ?? "").ToArray());
+            }
+        } // !TestMultipleCreditorAccountsRoundTripPaired()
+
+
         [TestMethod]
         [DataRow(ZUGFeRDVersion.Version1, Profile.Extended)]
         [DataRow(ZUGFeRDVersion.Version20, Profile.Extended)]
