@@ -66,6 +66,24 @@ item.SellerOrderReferencedDocument = new SellerOrderReferencedDocument {ID = "SO
 
 
 
+# Payment means and several bank accounts
+
+An invoice has one payment means type (`PaymentMeans`) and any number of creditor bank accounts:
+
+```csharp
+desc.SetPaymentMeans(PaymentMeansTypeCodes.SEPACreditTransfer, "Bank transfer");
+desc.AddCreditorFinancialAccount(iban: "DE02120300000000202051", bic: "BYLADEM1001");
+desc.AddCreditorFinancialAccount(iban: "AT611904300234573201", bic: "BKAUATWW");
+```
+
+The writers repeat the payment means (CII `SpecifiedTradeSettlementPaymentMeans`, UBL `cac:PaymentMeans`) once per account with the same type code and information. The readers take IBAN and BIC from the same payment means, so an account without BIC does not shift the BICs of the other accounts.
+
+A list of different payment means per invoice (e.g. credit transfer plus direct debit) is not supported on purpose: EN 16931 allows BG-16 at most once, and the CII rules CII-SR-467/468 require the same type code (BT-81) and text (BT-82) in every repetition.
+
+BASIC WL (and BASIC from 2.3 on) has no BIC (BT-86); the IBANs are written, the BICs are dropped.
+
+
+
 # Invoice Line Status
 
 The library supports setting a status code and a reason for each line item. This feature helps clarifying whether a line item contributes to the invoice total or is for information only. It can be useful for marking items as informational, subtotal lines, or fully processed items, adding context to each invoiced item.
