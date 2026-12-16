@@ -129,9 +129,7 @@ public sealed class ContactWriterTests
             source, CreateInvoice(), new VeraPdfA3Verifier(executable!));
         output.Position = 0;
         using var pdf = PdfReader.Open(output, PdfDocumentOpenMode.Import);
-        var files = pdf.Internals.Catalog.Elements.GetDictionary("/Names")!.Elements.GetDictionary("/EmbeddedFiles")!.Elements.GetArray("/Names")!;
-        var file = (PdfDictionary)((PdfReference)files.Elements[1]).Value;
-        byte[] bytes = file.Elements.GetDictionary("/EF")!.Elements.GetDictionary("/F")!.Stream.UnfilteredValue;
+        byte[] bytes = EmbeddedInvoiceXml(pdf, "factur-x.xml", profile is Profile.Minimum or Profile.BasicWL ? "/Data" : "/Alternative");
         using var originalXml = new MemoryStream(bytes, false);
         var result = SchematronValidator.Validate(originalXml);
         Assert.IsTrue(result.IsValid, string.Join(";", result.Findings.Select(f => f.Id + ":" + f.Message)));
@@ -160,7 +158,17 @@ public sealed class ContactWriterTests
         Assert.IsTrue(result.Findings.Any(f => f.Id == rule));
     }
 
-    private static InvoiceDescriptor CreateInvoice()
+    /// <summary>Returns the decoded bytes of the named embedded file after checking its AFRelationship.</summary>
+    internal static byte[] EmbeddedInvoiceXml(PdfDocument pdf, string filename, string relationship)
+    {
+        var names = pdf.Internals.Catalog.Elements.GetDictionary("/Names")!.Elements.GetDictionary("/EmbeddedFiles")!.Elements.GetArray("/Names")!;
+        int index = Enumerable.Range(0, names.Elements.Count / 2).Single(i => names.Elements.GetString(2 * i) == filename);
+        var file = (PdfDictionary)((PdfReference)names.Elements[2 * index + 1]).Value;
+        Assert.AreEqual(relationship, file.Elements.GetName("/AFRelationship"));
+        return file.Elements.GetDictionary("/EF")!.Elements.GetDictionary("/F")!.Stream.UnfilteredValue;
+    }
+
+    internal static InvoiceDescriptor CreateInvoice()
     {
         var invoice = new ZUGFeRD.PDF.Test.InvoiceProvider().CreateInvoice();
         invoice.SetSellerContact("Person", "Department", "seller@example.test", "+49 1234 5678");
