@@ -85,6 +85,23 @@ department values retain their own element. This does not change older targets,
 XRechnung, manufacturer contacts or other parties, and does not modify caller
 objects or repair arbitrary XML supplied to the validator.
 
+## Using a PDF/A-3b created with QuestPDF
+
+`ZUGFeRD.Validation.Test/QuestPdfFacturXTests.cs` verifies this recipe with veraPDF
+(3b), the official Schematron on the embedded XML and `InvoicePdfProcessor.LoadFromPdf`
+(QuestPDF 2026.9.2, Comfort, Version252):
+
+1. Save the XML with `invoice.Save(stream, ZUGFeRDVersion.Version252, Profile.Comfort, ZUGFeRDFormats.CII)`.
+2. Generate the visual PDF with `DocumentSettings { PDFA_Conformance = PDFA_Conformance.PDFA_3B }`.
+3. `DocumentOperation.LoadFile(...).AddAttachment(...)` with `AttachmentName = "factur-x.xml"`,
+   `MimeType = "text/xml"` and `Relationship = Alternative` (required in Germany for
+   BASIC, EN 16931 and EXTENDED; Minimum/BasicWL use `Data`). The QuestPDF example uses `Source`.
+4. `ExtendMetadata(...)` with two complete `rdf:Description` elements: the Factur-X PDF/A
+   extension schema and the `fx:` properties (`DocumentType`, `DocumentFileName`, `Version` `1.0`,
+   `ConformanceLevel` such as `EN 16931`), as in `ZUGFeRD.PDF/Resources/PdfMetadataTemplate-2.3.xml`.
+   QuestPDF inserts the text directly into `rdf:RDF`; bare properties make the XMP
+   unreadable and veraPDF fails rules 6.6.2.1-4/-5 and 6.6.4-1.
+
 ## Verification
 
 Portable tests use a verifier probe to test staging, rejection and preservation.
