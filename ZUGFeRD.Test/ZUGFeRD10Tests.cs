@@ -136,6 +136,48 @@ namespace ZUGFeRD.Test
         } // !TestBICIDForDebitorFinancialInstitution()
 
 
+        /// <summary>
+        /// Bank accounts without BIC must not produce an empty BICID or an empty financial institution (issue #37).
+        /// </summary>
+        [TestMethod]
+        public void TestBankAccountsWithoutBICOmitEmptyFinancialInstitution()
+        {
+            InvoiceDescriptor desc = this._InvoiceProvider.CreateInvoice();
+            desc.CreditorBankAccounts.Clear();
+            desc.AddCreditorFinancialAccount("DE11500105170000000001", null, name: "No institution");
+            desc.AddCreditorFinancialAccount("DE22500105170000000002", "", bankleitzahl: "50010517");
+            desc.AddCreditorFinancialAccount("DE33500105170000000003", "INGDDEFFXXX");
+            desc.AddDebitorFinancialAccount("DE44500105170000000004", null);
+
+            MemoryStream ms = new MemoryStream();
+            desc.Save(ms, ZUGFeRDVersion.Version1, Profile.Comfort);
+
+            ms.Seek(0, SeekOrigin.Begin);
+            XmlDocument doc = new XmlDocument();
+            doc.Load(ms);
+            XmlNamespaceManager nsmgr = new XmlNamespaceManager(doc.NameTable);
+            nsmgr.AddNamespace("ram", "urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:12");
+
+            Assert.IsEmpty(doc.SelectNodes("//ram:BICID[normalize-space(.)='']", nsmgr)!);
+            XmlNodeList creditorInstitutions = doc.SelectNodes("//ram:PayeeSpecifiedCreditorFinancialInstitution", nsmgr)!;
+            Assert.HasCount(2, creditorInstitutions);
+            Assert.IsNull(creditorInstitutions[0]!.SelectSingleNode("ram:BICID", nsmgr));
+            Assert.AreEqual("50010517", creditorInstitutions[0]!.SelectSingleNode("ram:GermanBankleitzahlID", nsmgr)?.InnerText);
+            Assert.AreEqual("INGDDEFFXXX", creditorInstitutions[1]!.SelectSingleNode("ram:BICID", nsmgr)?.InnerText);
+            Assert.IsEmpty(doc.SelectNodes("//ram:PayerSpecifiedDebtorFinancialInstitution", nsmgr)!);
+
+            ms.Seek(0, SeekOrigin.Begin);
+            InvoiceDescriptor loaded = InvoiceDescriptor.Load(ms);
+            Assert.HasCount(3, loaded.CreditorBankAccounts);
+            Assert.AreEqual("DE11500105170000000001", loaded.CreditorBankAccounts[0].IBAN);
+            Assert.AreEqual("No institution", loaded.CreditorBankAccounts[0].Name);
+            Assert.AreEqual("50010517", loaded.CreditorBankAccounts[1].Bankleitzahl);
+            Assert.AreEqual("INGDDEFFXXX", loaded.CreditorBankAccounts[2].BIC);
+            Assert.HasCount(1, loaded.DebitorBankAccounts);
+            Assert.AreEqual("DE44500105170000000004", loaded.DebitorBankAccounts[0].IBAN);
+        } // !TestBankAccountsWithoutBICOmitEmptyFinancialInstitution()
+
+
         [TestMethod]
         public void TestMissingPropertiesAreNull()
         {
