@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Licensed to the Apache Software Foundation (ASF) under one
  * or more contributor license agreements.  See the NOTICE file
  * distributed with this work for additional information
@@ -536,6 +536,14 @@ namespace ZUGFeRD.Test
             }
 
             Assert.Contains("Recalculated grand total = 238.0000 USD(tax basis total + tax total)", result.Messages);
+        }
+
+        [TestMethod]
+        public void JsonAttachmentMimeCodeIsDerivedFromTheFilename()
+        {
+            AdditionalReferencedDocument document = new AdditionalReferencedDocument { Filename = "data.JSON" };
+
+            Assert.AreEqual("application/json", document.MimeType);
         }
     }
 }

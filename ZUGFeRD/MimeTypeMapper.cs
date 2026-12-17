@@ -39,7 +39,8 @@ namespace ZUGFeRD
             { ".csv", "text/csv" },
             { ".xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" },
             { ".ods", "application/vnd.oasis.opendocument.spreadsheet" },
-            { ".xml", "application/xml" }
+            { ".xml", "application/xml" },
+            { ".json", "application/json" }
         };
 
 
