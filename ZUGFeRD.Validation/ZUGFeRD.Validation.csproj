@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <PackageId>ZeugIT.ZUGFeRD.Validation</PackageId>
@@ -21,12 +21,10 @@
     <ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="SaxonCS-HE" Version="13.0.0" />
+    <PackageReference Include="SaxonCS-HE" Version="13.1.0" />
     <PackageReference Include="AngleSharp" Version="1.11.1" />
     <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.16" />
     <PackageReference Include="System.Security.Cryptography.Xml" Version="10.0.16" />
-    <!-- Pin: SaxonCS-HE pulls System.Text.Json 10.0.7; 10.0.16 fixes GHSA-jhxf-6qff-p2jg and GHSA-mr7c-36pq-2g89 -->
-    <PackageReference Include="System.Text.Json" Version="10.0.16" />
     <ProjectReference Include="../ZUGFeRD/ZUGFeRD.csproj" />
     <None Include="README.md" Pack="true" PackagePath="/" />
     <None Include="../LICENSE.txt" Pack="true" PackagePath="/" />

@@ -1,6 +1,6 @@
 # ZeugIT.ZUGFeRD.Validation
 
-Opt-in .NET 8 package for the official ZUGFeRD 2.5.2 / Factur-X 1.09.2 Schematron business rules. The core library and its legacy `InvoiceValidator` remain unchanged.
+Opt-in .NET 10 package for the official ZUGFeRD 2.5.2 / Factur-X 1.09.2 Schematron business rules. The core library and its legacy `InvoiceValidator` remain unchanged.
 
 ```csharp
 using ZUGFeRD.Validation;
