@@ -1220,12 +1220,13 @@ namespace ZUGFeRD
         internal void _AddTradeCharge(decimal? basisAmount, CurrencyCodes? currency, decimal actualAmount,
                                       decimal? chargePercentage,
                                       string reason, TaxTypes? taxTypeCode, TaxCategoryCodes? taxCategoryCode, decimal taxPercent,
-                                      ChargeReasonCodes? reasonCode = null)
+                                      ChargeReasonCodes? reasonCode = null, TaxTypes? reasonTaxTypeCode = null)
         {
             this.TradeAllowanceCharges.Add(new TradeCharge()
             {
                 Reason = reason,
                 ReasonCode = reasonCode,
+                ReasonTaxTypeCode = reasonTaxTypeCode,
                 BasisAmount = basisAmount,
                 ActualAmount = actualAmount,
                 Currency = currency,

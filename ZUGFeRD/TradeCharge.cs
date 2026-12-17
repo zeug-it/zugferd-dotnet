@@ -53,5 +53,14 @@ namespace ZUGFeRD
         /// The reason code for the surcharge or discount
         /// </summary>
         public ChargeReasonCodes? ReasonCode { get; internal set; }
+
+        /// <summary>
+        /// Tax type as the reason for the surcharge, written as ram:ReasonCode with listID 5153 (UNTDID 5153 duty/tax/fee type).
+        ///
+        /// Written for CII EXTENDED (ZUGFeRD 2.x) only. Shares the ReasonCode element with <see cref="ReasonCode"/>; if both are set, <see cref="ReasonCode"/> is written.
+        /// </summary>
+        public TaxTypes? ReasonTaxTypeCode { get; set; }
+
+        internal const string ReasonTaxTypeCodeListID = "5153";
     }
 }

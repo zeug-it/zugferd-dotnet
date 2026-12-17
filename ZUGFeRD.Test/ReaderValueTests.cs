@@ -191,6 +191,39 @@ namespace ZUGFeRD.Test
 
 
         [TestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
+        public void ChargeReasonCodeWithTaxTypeListIdIsReadAsTaxType(bool version20)
+        {
+            // listID 5153 marks a tax type code (AAA = petroleum tax), not UNTDID 7161 (AAA = telecommunication)
+            const string charge = "<ram:SpecifiedTradeAllowanceCharge><ram:ChargeIndicator><udt:Indicator>true</udt:Indicator></ram:ChargeIndicator>" +
+                "<ram:ActualAmount>5.00</ram:ActualAmount><ram:ReasonCode listID=\"5153\">AAA</ram:ReasonCode></ram:SpecifiedTradeAllowanceCharge>";
+            string grossPriceCharge = charge.Replace("SpecifiedTradeAllowanceCharge", "AppliedTradeAllowanceCharge");
+            string line = "<ram:SpecifiedLineTradeAgreement><ram:GrossPriceProductTradePrice><ram:ChargeAmount>10</ram:ChargeAmount>" + grossPriceCharge +
+                "</ram:GrossPriceProductTradePrice></ram:SpecifiedLineTradeAgreement><ram:SpecifiedLineTradeSettlement>" + charge + "</ram:SpecifiedLineTradeSettlement>";
+            string exchangedDocument = "<ram:ID>INV-1</ram:ID><ram:TypeCode>380</ram:TypeCode>";
+            string xml = _MinimalCii(exchangedDocument,
+                "<ram:IncludedSupplyChainTradeLineItem><ram:AssociatedDocumentLineDocument><ram:LineID>1</ram:LineID></ram:AssociatedDocumentLineDocument>" +
+                "<ram:SpecifiedTradeProduct><ram:Name>A</ram:Name></ram:SpecifiedTradeProduct>" + line + "</ram:IncludedSupplyChainTradeLineItem>" +
+                "<ram:ApplicableHeaderTradeAgreement/><ram:ApplicableHeaderTradeSettlement><ram:InvoiceCurrencyCode>EUR</ram:InvoiceCurrencyCode>" + charge + "</ram:ApplicableHeaderTradeSettlement>");
+            if (version20) xml = xml.Replace("urn:cen.eu:en16931:2017", "urn:cen.eu:en16931:2017#conformant#urn:zugferd.de:2p0:extended", StringComparison.Ordinal);
+            InvoiceDescriptor desc = _LoadFromString(xml);
+            TradeLineItem item = desc.TradeLineItems.Single();
+
+            foreach (TradeCharge read in new[] { desc.GetTradeCharges().Single(), item.GetSpecifiedTradeCharges().Single(), item.GetTradeCharges().Single() })
+            {
+                Assert.IsNull(read.ReasonCode);
+                Assert.AreEqual(TaxTypes.AAA, read.ReasonTaxTypeCode);
+            }
+
+            // without listID (or another one) the code stays a UNTDID 7161 reason code
+            TradeCharge plain = _LoadFromString(xml.Replace(" listID=\"5153\"", "", StringComparison.Ordinal)).GetTradeCharges().Single();
+            Assert.AreEqual(ChargeReasonCodes.Telecommunication, plain.ReasonCode);
+            Assert.IsNull(plain.ReasonTaxTypeCode);
+        }
+
+
+        [TestMethod]
         public void CodesResolveOnlyMappedValues()
         {
             Assert.IsNull(_LoadCii("<ram:TaxCurrencyCode>5</ram:TaxCurrencyCode>").TaxCurrency);

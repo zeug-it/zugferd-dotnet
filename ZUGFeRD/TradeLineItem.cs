@@ -432,7 +432,7 @@ namespace ZUGFeRD
 
 
         internal TradeLineItem AddTradeCharge(CurrencyCodes? currency, decimal? basisAmount, decimal actualAmount,
-                                            string reason, ChargeReasonCodes? reasonCode = null)
+                                            string reason, ChargeReasonCodes? reasonCode = null, TaxTypes? reasonTaxTypeCode = null)
         {
             this.TradeAllowanceCharges.Add(new TradeCharge()
             {
@@ -440,7 +440,8 @@ namespace ZUGFeRD
                 ActualAmount = actualAmount,
                 BasisAmount = basisAmount,
                 Reason = reason,
-                ReasonCode = reasonCode
+                ReasonCode = reasonCode,
+                ReasonTaxTypeCode = reasonTaxTypeCode
             });
             return this;
         } // !AddTradeAllowanceCharge()        
@@ -499,7 +500,7 @@ namespace ZUGFeRD
 
 
         internal TradeLineItem AddTradeCharge(CurrencyCodes? currency, decimal? basisAmount, decimal actualAmount,
-                                            decimal? chargePercentage, string reason, ChargeReasonCodes? reasonCode = null)
+                                            decimal? chargePercentage, string reason, ChargeReasonCodes? reasonCode = null, TaxTypes? reasonTaxTypeCode = null)
         {
             this.TradeAllowanceCharges.Add(new TradeCharge()
             {
@@ -508,7 +509,8 @@ namespace ZUGFeRD
                 BasisAmount = basisAmount,
                 ChargePercentage = chargePercentage,
                 Reason = reason,
-                ReasonCode = reasonCode
+                ReasonCode = reasonCode,
+                ReasonTaxTypeCode = reasonTaxTypeCode
             });
             return this;
         } // !AddTradeCharge()
@@ -653,7 +655,7 @@ namespace ZUGFeRD
 
         internal TradeLineItem AddSpecifiedTradeCharge(CurrencyCodes? currency, decimal? basisAmount, decimal actualAmount,
                                                      decimal? chargePercentage, string reason,
-                                                     ChargeReasonCodes? reasonCode = null)
+                                                     ChargeReasonCodes? reasonCode = null, TaxTypes? reasonTaxTypeCode = null)
         {
             this.SpecifiedTradeAllowanceCharges.Add(new TradeCharge()
             {
@@ -662,7 +664,8 @@ namespace ZUGFeRD
                 BasisAmount = basisAmount,
                 ChargePercentage = chargePercentage,
                 Reason = reason,
-                ReasonCode = reasonCode
+                ReasonCode = reasonCode,
+                ReasonTaxTypeCode = reasonTaxTypeCode
             });
             return this;
         } // !AddSpecifiedTradeCharge()

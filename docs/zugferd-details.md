@@ -135,6 +135,16 @@ tradeLineItem3.SetLineStatus(LineStatusCodes.DocumentationClaim, LineStatusReaso
 desc.Language = "de";
 ```
 
+# Charges for a tax or duty
+
+In CII, the reason code of a charge (header, line or gross price) can name a tax type instead of a UNTDID 7161 reason: `ram:ReasonCode` then carries `listID="5153"`. The reader puts such a code into `TradeCharge.ReasonTaxTypeCode` (and leaves `ReasonCode` empty); the writer writes it with `listID="5153"` in the EXTENDED profile only, because the CEN rule BR-CL-20 checks every charge reason code of the other profiles against UNTDID 7161. The EXTENDED rules accept the 5153 codes except `VAT`. If `ReasonCode` is set as well, it wins.
+
+```csharp
+desc.AddTradeCharge(100m, CurrencyCodes.EUR, 2.50m, "Environmental tax", TaxTypes.VAT, TaxCategoryCodes.S, 19m);
+desc.GetTradeCharges().Last().ReasonTaxTypeCode = TaxTypes.ENV;
+// <ram:ReasonCode listID="5153">ENV</ram:ReasonCode>
+```
+
 # Configuration
 In order to make the xml more readable for humans, you can optionally add comments to the xml file (currently available only in German).
 If you like to enable these comments, you can use the options builder and pass the resulting options to the Save() command:

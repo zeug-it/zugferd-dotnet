@@ -1511,9 +1511,9 @@ namespace ZUGFeRD
             {
                 writer.WriteOptionalElementString("ram", "ReasonCode", EnumExtensions.EnumToString<AllowanceReasonCodes>(allowance.ReasonCode)); // BT-98
             }
-            else if ((tradeAllowanceCharge is TradeCharge charge) && (charge.ReasonCode != null))
+            else if (tradeAllowanceCharge is TradeCharge charge)
             {
-                writer.WriteOptionalElementString("ram", "ReasonCode", EnumExtensions.EnumToString<ChargeReasonCodes>(charge.ReasonCode));
+                _writeChargeReasonCode(writer, charge); // BT-105
             }
 
             writer.WriteOptionalElementString("ram", "Reason", tradeAllowanceCharge.Reason); // BT-97
@@ -1584,15 +1584,35 @@ namespace ZUGFeRD
             {
                 _Writer.WriteOptionalElementString("ram", "ReasonCode", EnumExtensions.EnumToString<AllowanceReasonCodes>(allowance.ReasonCode)); // BT-140
             }
-            else if ((specifiedTradeAllowanceCharge is TradeCharge charge) && (charge.ReasonCode != null))
+            else if (specifiedTradeAllowanceCharge is TradeCharge charge)
             {
-                _Writer.WriteOptionalElementString("ram", "ReasonCode", EnumExtensions.EnumToString<ChargeReasonCodes>(charge.ReasonCode)); // BT-145
+                _writeChargeReasonCode(_Writer, charge); // BT-145
             }
 
             _Writer.WriteOptionalElementString("ram", "Reason", specifiedTradeAllowanceCharge.Reason); // BT-139, BT-144
 
             _Writer.WriteEndElement(); // !ram:SpecifiedTradeAllowanceCharge
         } // !_WriteItemLevelSpecifiedTradeAllowanceCharge()
+
+
+        /// <summary>
+        /// Writes ram:ReasonCode of a charge: the UNTDID 7161 reason code, otherwise the tax type with listID 5153.
+        /// The tax type is written in EXTENDED only: only its schematron checks the 5153 list, CEN BR-CL-20 checks every charge reason code against UNTDID 7161.
+        /// </summary>
+        private static void _writeChargeReasonCode(ProfileAwareXmlTextWriter writer, TradeCharge charge, Profile profile = Profile.Unknown)
+        {
+            if (charge.ReasonCode != null)
+            {
+                writer.WriteOptionalElementString("ram", "ReasonCode", EnumExtensions.EnumToString<ChargeReasonCodes>(charge.ReasonCode), profile);
+            }
+            else if (charge.ReasonTaxTypeCode != null)
+            {
+                writer.WriteStartElement("ram", "ReasonCode", Profile.Extended);
+                writer.WriteAttributeString("listID", TradeCharge.ReasonTaxTypeCodeListID);
+                writer.WriteValue(charge.ReasonTaxTypeCode.EnumToString());
+                writer.WriteEndElement(); // !ram:ReasonCode
+            }
+        } // !_writeChargeReasonCode()
 
 
         private void _WriteItemLevelAppliedTradeAllowanceCharge(ProfileAwareXmlTextWriter writer, AbstractTradeAllowanceCharge tradeAllowanceCharge)
@@ -1638,9 +1658,9 @@ namespace ZUGFeRD
             {
                 _Writer.WriteOptionalElementString("ram", "ReasonCode", EnumExtensions.EnumToString<AllowanceReasonCodes>(allowance.ReasonCode), Profile.Extended);
             }
-            else if ((tradeAllowanceCharge is TradeCharge charge) && (charge.ReasonCode != null))
+            else if (tradeAllowanceCharge is TradeCharge charge)
             {
-                _Writer.WriteOptionalElementString("ram", "ReasonCode", EnumExtensions.EnumToString<ChargeReasonCodes>(charge.ReasonCode), Profile.Extended);
+                _writeChargeReasonCode(_Writer, charge, Profile.Extended);
             }
 
             _Writer.WriteOptionalElementString("ram", "Reason", tradeAllowanceCharge.Reason, Profile.Extended); // not in XRechnung according to CII-SR-128

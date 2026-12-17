@@ -298,6 +298,7 @@ namespace ZUGFeRD
 
                 if (chargeIndicator.Value) // charge
                 {
+                    ChargeReasonCodes? reasonCode = _ReadChargeReasonCode(node, nsmgr, out TaxTypes? reasonTaxTypeCode);
                     retval._AddTradeCharge(XmlUtils.NodeAsDecimal(node, ".//ram:BasisAmount", nsmgr),
                                            retval.Currency,
                                            XmlUtils.NodeAsDecimal(node, ".//ram:ActualAmount", nsmgr, 0).Value,
@@ -306,7 +307,8 @@ namespace ZUGFeRD
                                            EnumExtensions.StringToNullableEnum<TaxTypes>(XmlUtils.NodeAsString(node, ".//ram:CategoryTradeTax/ram:TypeCode", nsmgr)),
                                            EnumExtensions.StringToNullableEnum<TaxCategoryCodes>(XmlUtils.NodeAsString(node, ".//ram:CategoryTradeTax/ram:CategoryCode", nsmgr)),
                                            XmlUtils.NodeAsDecimal(node, ".//ram:CategoryTradeTax/ram:RateApplicablePercent", nsmgr, 0).Value,
-                                           EnumExtensions.StringToNullableEnum<ChargeReasonCodes>(XmlUtils.NodeAsString(node, "./ram:ReasonCode", nsmgr)));
+                                           reasonCode,
+                                           reasonTaxTypeCode);
                 }
                 else // allowance
                 {
@@ -630,7 +632,8 @@ namespace ZUGFeRD
                                         actualAmount,
                                         chargePercentage,
                                         reason,
-                                        EnumExtensions.StringToNullableEnum<ChargeReasonCodes>(reasonCode));
+                                        _ReadChargeReasonCode(appliedTradeAllowanceChargeNode, nsmgr, out TaxTypes? reasonTaxTypeCode),
+                                        reasonTaxTypeCode);
                 }
                 else // allowance
                 {

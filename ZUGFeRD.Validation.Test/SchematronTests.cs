@@ -137,6 +137,26 @@ public class SchematronTests
     }
 
     [TestMethod]
+    [DataRow(TaxTypes.ENV, true)]
+    [DataRow(TaxTypes.VAT, false)] // not in the EXTENDED 5153 subset
+    public void ChargeReasonTaxTypeCodeIsCheckedAgainstTheTaxTypeList(TaxTypes taxType, bool valid)
+    {
+        // X07 header charge without its UNTDID 7161 code, so the tax type is written instead
+        var document = System.Xml.Linq.XDocument.Load(Path.Combine(SampleRoot26, "4. EXTENDED/X07_Fremdwaehrung/X07_01_Fremdwaehrung.xml"));
+        System.Xml.Linq.XNamespace ram = "urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100";
+        document.Descendants(ram + "ReasonCode").Single(e => e.Value == "ABK").Remove();
+        using var source = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(document.ToString()));
+        var invoice = InvoiceDescriptor.Load(source);
+        invoice.GetTradeCharges().Single().ReasonTaxTypeCode = taxType;
+        using var xml = new MemoryStream();
+        invoice.Save(xml, ZUGFeRDVersion.Version26, Profile.Extended, ZUGFeRDFormats.CII);
+        xml.Position = 0;
+        var result = SchematronValidator.Validate(xml, ZUGFeRDVersion.Version26, Profile.Extended);
+        Assert.AreEqual(valid, result.IsValid, string.Join(";", result.Findings.Select(f => f.Id + ":" + f.Message)));
+        Assert.AreEqual(!valid, result.Findings.Any(f => f.Id == "FX-SCH-A-000390"));
+    }
+
+    [TestMethod]
     public void MissingRequiredInvoiceIdFailsOfficialMinimumRule()
     {
         var document = System.Xml.Linq.XDocument.Load(Path.Combine(SampleRoot, "0. MINIMUM/MINIMUM_Rechnung/MINIMUM_Rechnung.xml"));
