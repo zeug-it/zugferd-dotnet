@@ -66,6 +66,23 @@ item.SellerOrderReferencedDocument = new SellerOrderReferencedDocument {ID = "SO
 
 
 
+# Date formats (CII)
+
+The CII reader reads `udt:DateTimeString` / `qdt:DateTimeString` with these `format` codes (UNTDID 2379):
+
+| Code | Read form | Result |
+|---|---|---|
+| 102 | `CCYYMMDD` | date |
+| 205 | `CCYYMMDDHHMM` or `CCYYMMDDHHMM±HHMM` | date and clock time as written; the offset is checked but not applied |
+| 610 | `CCYYMM` | first day of the month |
+| 616 | `CCYYWW` | Monday of the ISO week |
+
+The writer always writes `102`, so the time of a 205 date is not written back.
+
+**Open:** the FeRD 2.6 package does not agree on the 205 syntax. The code list (`EN16931 code lists values v18`) and the EXTENDED technical appendix give `CCYYMMDDHHMMZHHMM`. The EXTENDED schematron rule `BR-FXEXT-CII-DT-097a` only accepts `CCYYMMDDHHMM`, while its message says `YYYYMMDDHHMMSS`. Both forms with a source for their syntax are read. The 14-digit seconds form appears only in that message, so it is not read (null).
+
+
+
 # Payment means and several bank accounts
 
 An invoice has one payment means type (`PaymentMeans`) and any number of creditor bank accounts:
