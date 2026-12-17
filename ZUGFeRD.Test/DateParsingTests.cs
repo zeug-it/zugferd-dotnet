@@ -81,6 +81,55 @@ namespace ZUGFeRD.Test
         }
 
 
+        private static InvoiceDescriptor _LoadCiiFormattedDates(string format, string value)
+        {
+            return _LoadFromString(_MinimalCii(
+                "<ram:ID>INV-1</ram:ID><ram:TypeCode>380</ram:TypeCode>" +
+                "<ram:IssueDateTime><udt:DateTimeString format=\"" + format + "\">" + value + "</udt:DateTimeString></ram:IssueDateTime>",
+                "<ram:ApplicableHeaderTradeAgreement><ram:ContractReferencedDocument><ram:IssuerAssignedID>C-1</ram:IssuerAssignedID>" +
+                "<ram:FormattedIssueDateTime><qdt:DateTimeString format=\"" + format + "\">" + value + "</qdt:DateTimeString></ram:FormattedIssueDateTime>" +
+                "</ram:ContractReferencedDocument></ram:ApplicableHeaderTradeAgreement>"));
+        }
+
+
+        /// <summary>
+        /// Format 205 was read as null. Both forms found in the FeRD 2.6 package are read; the offset is not applied.
+        /// </summary>
+        [TestMethod]
+        [DataRow("102", "20240115", 0, 0)]
+        [DataRow("205", "202401151030", 10, 30)]
+        [DataRow("205", "202401151030+0100", 10, 30)]
+        [DataRow("205", "202401151030-0530", 10, 30)]
+        [DataRow("205", "20240115", 0, 0)] // date only: fallback as before
+        public void CiiFormat205IsRead(string format, string value, int hour, int minute)
+        {
+            InvoiceDescriptor desc = _LoadCiiFormattedDates(format, value);
+
+            DateTime expected = new DateTime(2024, 1, 15, hour, minute, 0);
+            Assert.AreEqual(expected, desc.InvoiceDate);
+            Assert.AreEqual(expected, desc.ContractReferencedDocument.IssueDateTime);
+        }
+
+
+        /// <summary>
+        /// Invalid 205 values stay null, as before.
+        /// </summary>
+        [TestMethod]
+        [DataRow("202401152460")]
+        [DataRow("202413151030")]
+        [DataRow("20240115103000")] // seconds: only named in the schematron message, not read
+        [DataRow("202401151030+2500")]
+        [DataRow("202401151030*0100")]
+        [DataRow("2024011510")]
+        public void CiiFormat205InvalidValuesStayNull(string value)
+        {
+            InvoiceDescriptor desc = _LoadCiiFormattedDates("205", value);
+
+            Assert.IsNull(desc.InvoiceDate);
+            Assert.IsNull(desc.ContractReferencedDocument.IssueDateTime);
+        }
+
+
         /// <summary>
         /// An invalid date is null in every field instead of aborting Load in some (https://github.com/zeug-it/zugferd-dotnet/issues/35).
         /// </summary>
