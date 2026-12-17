@@ -249,17 +249,7 @@ namespace ZUGFeRD
 
         public override bool IsReadableByThisReaderVersion(RootInfo root)
         {
-            List<string> validURIs = new List<string>()
-            {
-                "urn:ferd:invoice:1.0:basic",
-                "urn:ferd:invoice:1.0:comfort",
-                "urn:ferd:invoice:1.0:extended",
-                "urn:ferd:CrossIndustryDocument:invoice:1p0:basic",
-                "urn:ferd:CrossIndustryDocument:invoice:1p0:comfort",
-                "urn:ferd:CrossIndustryDocument:invoice:1p0:extended"
-            };
-
-            return _IsReadableByThisReaderVersion(root, "CrossIndustryDocument", _Namespaces["rsm"], validURIs);
+            return _IsReadableByThisReaderVersion(root, "CrossIndustryDocument", _Namespaces["rsm"], ZUGFeRDVersion.Version1);
         } // !IsReadableByThisReaderVersion()
 
 
