@@ -402,6 +402,21 @@ namespace ZUGFeRD
         /// added at each stage in the production/distribution
         /// cycle.
         /// </summary>
-        VAT
+        VAT,
+
+        /// <summary>
+        /// Provincial Cannabis Tax
+        /// </summary>
+        AAO,
+
+        /// <summary>
+        /// Outstanding duty interest
+        /// </summary>
+        AAP,
+
+        /// <summary>
+        /// State/provincial sales tax
+        /// </summary>
+        STT
     }
 }

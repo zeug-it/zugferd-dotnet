@@ -1501,7 +1501,25 @@ namespace ZUGFeRD
         /// The Bonaire Chamber of Commerce and Industry establishment number
         /// </summary>
         [EnumStringValue("0251")]
-        BonaireChamberOfCommerceEstablishmentNumber
+        BonaireChamberOfCommerceEstablishmentNumber,
+
+        /// <summary>
+        /// BY (Factur-X 1.10 codedb value for party GlobalID/@schemeID; not an ISO/IEC 6523 code, no name in the Factur-X 1.10 code lists)
+        /// </summary>
+        /// <remarks>
+        /// Permitted by the Factur-X 1.10 EXTENDED Schematron for party GlobalID/@schemeID (codedb list 12), not for product GlobalID
+        /// </remarks>
+        [EnumStringValue("BY")]
+        BY,
+
+        /// <summary>
+        /// SE (Factur-X 1.10 codedb value for party GlobalID/@schemeID; not an ISO/IEC 6523 code, no name in the Factur-X 1.10 code lists)
+        /// </summary>
+        /// <remarks>
+        /// Permitted by the Factur-X 1.10 EXTENDED Schematron for party GlobalID/@schemeID (codedb list 12), not for product GlobalID
+        /// </remarks>
+        [EnumStringValue("SE")]
+        SE
     }
 
 }

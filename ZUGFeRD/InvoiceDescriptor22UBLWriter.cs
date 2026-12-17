@@ -1429,6 +1429,7 @@ namespace ZUGFeRD
                 case InvoiceType.PartialConstructionInvoice: // 875
                 case InvoiceType.PartialFinalConstructionInvoice: // 876
                 case InvoiceType.FinalConstructionInvoice: // 877
+                case InvoiceType.CustomsInvoice: // 935
                     return true;
                 case InvoiceType.CreditNoteRelatedToGoodsOrServices: // 81
                 case InvoiceType.CreditNoteRelatedToFinancialAdjustments: // 83
