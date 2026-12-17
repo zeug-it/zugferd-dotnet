@@ -1597,6 +1597,7 @@ namespace ZUGFeRD
                 case ZUGFeRDVersion.Version23:
                     return new InvoiceDescriptor23Writer();
                 case ZUGFeRDVersion.Version252:
+                case ZUGFeRDVersion.Version26:
                     return new InvoiceDescriptor23Writer(version);
                 default:
                     throw new UnsupportedException("New ZUGFeRDVersion '" + version + "' defined but not implemented!");

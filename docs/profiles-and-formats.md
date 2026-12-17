@@ -252,6 +252,10 @@ The library contains support for all profiles that are supported by the ZUGFeRD 
 
 
 
+`Version252` (ZUGFeRD 2.5.2 / Factur-X 1.09.2) and `Version26` (ZUGFeRD 2.6 / Factur-X 1.10) write the same profiles as `Version23` except `XRECHNUNG` 1.2, in CII only. `Version26` uses the unchanged `1p0` guideline IDs and keeps writing `ApplicableHeaderTradeDelivery`. For gross-price elements in Germany, FeRD refers to the BMF letter of 2026-10-15, Rz. 19 (see [#194](https://github.com/zeug-it/zugferd-dotnet/issues/194)); the writer does not emit them.
+
+
+
 Please note that version 1 implementation of the library is not strict, i.e. it will output all information available into the invoice xml, regardless of the profiles that is used. Reading various files with different profiles will generate the correct output.
 
 

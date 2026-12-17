@@ -276,7 +276,7 @@ namespace ZUGFeRD
                     _Writer.WriteEndElement(); // !ram:OriginTradeCountry
                 }
 
-                if (_Version == ZUGFeRDVersion.Version252)
+                if (_Version.IsAtLeast252())
                 {
                     _writeOptionalParty(_Writer, PartyTypes.ManufacturerTradeParty, tradeLineItem.Manufacturer, Profile.Extended);
                 }
@@ -1041,13 +1041,13 @@ namespace ZUGFeRD
                     // ZUGFeRD 2.5.2 adds AccountName and debtor BIC in Extended; ProprietaryID remains unsupported.
                     _Writer.WriteStartElement("ram", "PayerPartyDebtorFinancialAccount", ALL_PROFILES ^ Profile.Minimum);
                     _Writer.WriteElementString("ram", "IBANID", account.IBAN);
-                    if (_Version == ZUGFeRDVersion.Version252)
+                    if (_Version.IsAtLeast252())
                     {
                         _Writer.WriteOptionalElementString("ram", "AccountName", account.Name, Profile.Extended);
                     }
                     _Writer.WriteEndElement(); // !PayerPartyDebtorFinancialAccount
 
-                    if (_Version == ZUGFeRDVersion.Version252 && !String.IsNullOrWhiteSpace(account.BIC))
+                    if (_Version.IsAtLeast252() && !String.IsNullOrWhiteSpace(account.BIC))
                     {
                         _Writer.WriteStartElement("ram", "PayerSpecifiedDebtorFinancialInstitution", Profile.Extended);
                         _Writer.WriteElementString("ram", "BICID", account.BIC);
@@ -1303,7 +1303,7 @@ namespace ZUGFeRD
             _Writer.WriteEndElement(); // !ram:SpecifiedTradeSettlementMonetarySummation
             #endregion
 
-            if (_Version == ZUGFeRDVersion.Version252 && this._Descriptor.Profile == Profile.Extended)
+            if (_Version.IsAtLeast252() && this._Descriptor.Profile == Profile.Extended)
             {
                 foreach (FinancialAdjustment adjustment in this._Descriptor.FinancialAdjustments)
                 {
@@ -2080,7 +2080,7 @@ namespace ZUGFeRD
                     _writeOptionalContact(writer, "ram", "DefinedTradeContact", manufacturerContact, Profile.Extended, true);
             }
             else _writeOptionalContact(writer, "ram", "DefinedTradeContact", contact, PROFILE_COMFORT_EXTENDED_XRECHNUNG,
-                combineNameAndDepartment: _Version == ZUGFeRDVersion.Version252 &&
+                combineNameAndDepartment: _Version.IsAtLeast252() &&
                     this._Descriptor.Profile.In(Profile.Comfort, Profile.Extended) &&
                     partyType.In(PartyTypes.SellerTradeParty, PartyTypes.BuyerTradeParty));
 
