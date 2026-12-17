@@ -76,5 +76,48 @@ namespace ZUGFeRD.Test
         {
             Assert.AreEqual(TaxExemptionReasonCodes.VATEX_EU_135_1, RoundTrip(TaxExemptionReasonCodes.VATEX_EU_135_1, "VATEX-EU-135-1"));
         }
+
+        [TestMethod]
+        public void CodeListsV18_NewCodes_RoundTrip()
+        {
+            (GlobalIDSchemeIdentifiers, string)[] icd =
+            [
+                (GlobalIDSchemeIdentifiers.ChamberOfCommerceStEustatiusSabaEstablishmentNumber, "0249"),
+                (GlobalIDSchemeIdentifiers.SiemensEnergyClassificationDictionary, "0250"),
+                (GlobalIDSchemeIdentifiers.BonaireChamberOfCommerceEstablishmentNumber, "0251"),
+            ];
+            foreach (var (value, code) in icd)
+            {
+                Assert.AreEqual(value, RoundTrip(value, code));
+            }
+
+            Assert.AreEqual(ElectronicAddressSchemeIdentifiers.TaiwanUnifiedBusinessNumber, RoundTrip(ElectronicAddressSchemeIdentifiers.TaiwanUnifiedBusinessNumber, "9960"));
+
+            (TaxExemptionReasonCodes, string)[] vatex =
+            [
+                (TaxExemptionReasonCodes.VATEX_ES_N1, "VATEX-ES-N1"),
+                (TaxExemptionReasonCodes.VATEX_ES_N2, "VATEX-ES-N2"),
+                (TaxExemptionReasonCodes.VATEX_ES_IVA20, "VATEX-ES-IVA20"),
+                (TaxExemptionReasonCodes.VATEX_ES_IVA21, "VATEX-ES-IVA21"),
+                (TaxExemptionReasonCodes.VATEX_ES_IVA22, "VATEX-ES-IVA22"),
+                (TaxExemptionReasonCodes.VATEX_ES_IVA23_24, "VATEX-ES-IVA23/24"),
+                (TaxExemptionReasonCodes.VATEX_ES_IVA25, "VATEX-ES-IVA25"),
+                (TaxExemptionReasonCodes.VATEX_ES_IVA140BIS, "VATEX-ES-IVA140BIS"),
+                (TaxExemptionReasonCodes.VATEX_ES_OTROS, "VATEX-ES-OTROS"),
+                (TaxExemptionReasonCodes.VATEX_ES_IGIC1TR, "VATEX-ES-IGIC1TR"),
+                (TaxExemptionReasonCodes.VATEX_ES_IGIC11, "VATEX-ES-IGIC11"),
+                (TaxExemptionReasonCodes.VATEX_ES_IGIC12, "VATEX-ES-IGIC12"),
+                (TaxExemptionReasonCodes.VATEX_ES_IGIC13, "VATEX-ES-IGIC13"),
+                (TaxExemptionReasonCodes.VATEX_ES_IGIC25, "VATEX-ES-IGIC25"),
+                (TaxExemptionReasonCodes.VATEX_ES_IGIC47, "VATEX-ES-IGIC47"),
+                (TaxExemptionReasonCodes.VATEX_ES_IGIC90, "VATEX-ES-IGIC90"),
+                (TaxExemptionReasonCodes.VATEX_ES_IPSI7, "VATEX-ES-IPSI7"),
+                (TaxExemptionReasonCodes.VATEX_ES_IPSI8, "VATEX-ES-IPSI8"),
+            ];
+            foreach (var (value, code) in vatex)
+            {
+                Assert.AreEqual(value, RoundTrip(value, code));
+            }
+        }
     }
 }

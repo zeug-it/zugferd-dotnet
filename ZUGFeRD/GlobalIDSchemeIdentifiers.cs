@@ -1483,7 +1483,25 @@ namespace ZUGFeRD
         /// Oman Value Added Tax Identification Number (VATIN)
         /// </summary>
         [EnumStringValue("0248")]
-        OmanVatIdentificationNumber
+        OmanVatIdentificationNumber,
+
+        /// <summary>
+        /// The Chamber of Commerce &amp; Industry St. Eustatius &amp; Saba establishment number
+        /// </summary>
+        [EnumStringValue("0249")]
+        ChamberOfCommerceStEustatiusSabaEstablishmentNumber,
+
+        /// <summary>
+        /// SECD - Siemens Energy Classification Dictionary
+        /// </summary>
+        [EnumStringValue("0250")]
+        SiemensEnergyClassificationDictionary,
+
+        /// <summary>
+        /// The Bonaire Chamber of Commerce and Industry establishment number
+        /// </summary>
+        [EnumStringValue("0251")]
+        BonaireChamberOfCommerceEstablishmentNumber
     }
 
 }
