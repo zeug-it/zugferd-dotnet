@@ -315,7 +315,8 @@ namespace ZUGFeRD
         /// Guideline ID (BT-24) as read from the invoice, also when it is not known (<see cref="Profile"/> is then
         /// <see cref="Profile.Unknown"/>); null for invoices that were not loaded.
         ///
-        /// Saving writes the profile's guideline ID.
+        /// Saving writes it instead of the profile's guideline ID only when it is a known extension of the target profile,
+        /// e.g. the XRechnung extension; otherwise the profile's guideline ID is written.
         /// An invoice with <see cref="Profile.Unknown"/> cannot be saved without a profile: pass one to Save().
         ///
         /// BT-24

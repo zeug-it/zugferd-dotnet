@@ -110,7 +110,7 @@ namespace ZUGFeRD
             }
 
             _Writer.WriteStartElement("ram", "GuidelineSpecifiedDocumentContextParameter");
-            _Writer.WriteElementString("ram", "ID", this._Descriptor.Profile.EnumToString(ZUGFeRDVersion.Version20));
+            _Writer.WriteElementString("ram", "ID", this._Descriptor.Profile.EnumToString(ZUGFeRDVersion.Version20, this._Descriptor.GuidelineID));
             _Writer.WriteEndElement(); // !ram:GuidelineSpecifiedDocumentContextParameter
             _Writer.WriteEndElement(); // !rsm:ExchangedDocumentContext
 

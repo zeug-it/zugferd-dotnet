@@ -94,7 +94,7 @@ namespace ZUGFeRD
             #endregion
 
 
-            _Writer.WriteElementString("cbc", "CustomizationID", this._Descriptor.Profile.EnumToString(ZUGFeRDVersion.Version23));
+            _Writer.WriteElementString("cbc", "CustomizationID", this._Descriptor.Profile.EnumToString(ZUGFeRDVersion.Version23, this._Descriptor.GuidelineID));
             _Writer.WriteElementString("cbc", "ProfileID", String.IsNullOrWhiteSpace(this._Descriptor.BusinessProcess) ? DefaultBusinessProcess : this._Descriptor.BusinessProcess);
 
             _Writer.WriteElementString("cbc", "ID", this._Descriptor.InvoiceNo); //Rechnungsnummer

@@ -189,6 +189,21 @@ namespace ZUGFeRD
 
 
         /// <summary>
+        /// Guideline ID (BT-24) to write: <paramref name="guidelineId"/> (as read, see <see cref="InvoiceDescriptor.GuidelineID"/>)
+        /// when it is a known extension of the profile's guideline ID, e.g. the XRechnung extension; otherwise the profile's own ID.
+        /// An unknown or foreign guideline ID is never written, so the written ID always matches the profile.
+        /// </summary>
+        internal static string EnumToString(this Profile profile, ZUGFeRDVersion version, string guidelineId)
+        {
+            string own = profile.EnumToString(version);
+            bool isExtension = guidelineId != null
+                && guidelineId.StartsWith(own + "#conformant#", StringComparison.OrdinalIgnoreCase)
+                && default(Profile).FromString(guidelineId) == profile;
+            return isExtension ? guidelineId : own;
+        } // !EnumToString()
+
+
+        /// <summary>
         /// Returns the guideline ID (BT-24) of the profile in the given version, or null when the version has no such profile.
         /// </summary>
         internal static string ToGuidelineId(this Profile profile, ZUGFeRDVersion version)

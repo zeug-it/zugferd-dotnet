@@ -32,7 +32,7 @@ InvoiceDescriptor descriptor = InvoiceDescriptor.Load(stream);
 
 The library will automatically detect the ZUGFeRD version of the file and parse accordingly. It will automatically be chosen which XRechnung version to use depending on the current date.
 
-The guideline ID (BT-24) as read is available in `descriptor.GuidelineID`. A CII invoice with a guideline ID the library does not know is read by the 2.3 reader with `Profile.Unknown`. Such an invoice can only be saved with an explicit profile, which then writes that profile's guideline ID.
+The guideline ID (BT-24) as read is available in `descriptor.GuidelineID`. A CII invoice with a guideline ID the library does not know is read by the 2.3 reader with `Profile.Unknown`. Such an invoice can only be saved with an explicit profile, which then writes that profile's guideline ID. A known extension of the target profile (the XRechnung 3.0 extension) is written back unchanged.
 
 The lifecycle of the stream is not influenced by the ZUGFeRD library, i.e. the library expects an open stream and will not close if after reading from it.
 
