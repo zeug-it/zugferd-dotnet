@@ -569,9 +569,9 @@ namespace ZUGFeRD
 
         /// <summary>
         /// True if the root element has the given name and namespace and the guideline ID belongs to the given version
-        /// (see <see cref="ProfileExtensions.GetGuidelineVersion"/>).
+        /// (see <see cref="ProfileExtensions.GetGuidelineVersion"/>); null: the guideline ID is not known.
         /// </summary>
-        protected static bool _IsReadableByThisReaderVersion(RootInfo root, string rootLocalName, string rootNamespace, ZUGFeRDVersion version)
+        protected static bool _IsReadableByThisReaderVersion(RootInfo root, string rootLocalName, string rootNamespace, ZUGFeRDVersion? version)
         {
             return root.LocalName == rootLocalName
                 && root.NamespaceURI == rootNamespace

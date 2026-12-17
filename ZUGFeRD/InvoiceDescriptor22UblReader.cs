@@ -86,11 +86,12 @@ namespace ZUGFeRD
             {
                 IsTest = XmlUtils.NodeAsBool(doc.DocumentElement, "//cbc:TestIndicator", nsmgr) ?? false,
                 BusinessProcess = XmlUtils.NodeAsString(doc.DocumentElement, "//cbc:ProfileID", nsmgr),
-                Profile = default(Profile).FromString(XmlUtils.NodeAsString(doc.DocumentElement, "/*/cbc:CustomizationID", nsmgr)),
+                GuidelineID = XmlUtils.NodeAsString(doc.DocumentElement, "/*/cbc:CustomizationID", nsmgr)?.Trim(),
                 InvoiceNo = XmlUtils.NodeAsString(doc.DocumentElement, "/*/cbc:ID", nsmgr),
                 InvoiceDate = XmlUtils.NodeAsDateTime(doc.DocumentElement, "/*/cbc:IssueDate", nsmgr),
                 Type = EnumExtensions.StringToNullableEnum<InvoiceType>(XmlUtils.NodeAsString(doc.DocumentElement, typeSelector, nsmgr))
             };
+            retval.Profile = default(Profile).FromString(retval.GuidelineID);
 
             foreach (XmlNode node in baseNode.SelectNodes("./cbc:Note", nsmgr))
             {

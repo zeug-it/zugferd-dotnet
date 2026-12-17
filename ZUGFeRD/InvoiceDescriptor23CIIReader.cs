@@ -69,12 +69,13 @@ namespace ZUGFeRD
             {
                 IsTest = XmlUtils.NodeAsBool(doc.DocumentElement, "/rsm:CrossIndustryInvoice/rsm:ExchangedDocumentContext/ram:TestIndicator/udt:Indicator", nsmgr) ?? false,
                 BusinessProcess = XmlUtils.NodeAsString(doc.DocumentElement, "/rsm:CrossIndustryInvoice/rsm:ExchangedDocumentContext/ram:BusinessProcessSpecifiedDocumentContextParameter/ram:ID", nsmgr),
-                Profile = default(Profile).FromString(XmlUtils.NodeAsString(doc.DocumentElement, "/rsm:CrossIndustryInvoice/rsm:ExchangedDocumentContext/ram:GuidelineSpecifiedDocumentContextParameter/ram:ID", nsmgr)),
+                GuidelineID = XmlUtils.NodeAsString(doc.DocumentElement, "/rsm:CrossIndustryInvoice/rsm:ExchangedDocumentContext/ram:GuidelineSpecifiedDocumentContextParameter/ram:ID", nsmgr)?.Trim(),
                 Name = XmlUtils.NodeAsString(doc.DocumentElement, "/rsm:CrossIndustryInvoice/rsm:ExchangedDocument/ram:Name", nsmgr),
                 Type = EnumExtensions.StringToNullableEnum<InvoiceType>(XmlUtils.NodeAsString(doc.DocumentElement, "/rsm:CrossIndustryInvoice/rsm:ExchangedDocument/ram:TypeCode", nsmgr)),
                 InvoiceNo = XmlUtils.NodeAsString(doc.DocumentElement, "/rsm:CrossIndustryInvoice/rsm:ExchangedDocument/ram:ID", nsmgr),
                 InvoiceDate = DataTypeReader.ReadFormattedIssueDateTime(doc.DocumentElement, "/rsm:CrossIndustryInvoice/rsm:ExchangedDocument/ram:IssueDateTime", nsmgr)
             };
+            retval.Profile = default(Profile).FromString(retval.GuidelineID);
 
             // list namespaces in nsmgr
 
@@ -469,7 +470,9 @@ namespace ZUGFeRD
 
         public override bool IsReadableByThisReaderVersion(RootInfo root)
         {
-            return _IsReadableByThisReaderVersion(root, "CrossIndustryInvoice", _Namespaces["rsm"], ZUGFeRDVersion.Version23);
+            // also reads unknown guideline IDs, as Profile.Unknown with InvoiceDescriptor.GuidelineID
+            return _IsReadableByThisReaderVersion(root, "CrossIndustryInvoice", _Namespaces["rsm"], ZUGFeRDVersion.Version23)
+                || (!String.IsNullOrEmpty(root.GuidelineID) && _IsReadableByThisReaderVersion(root, "CrossIndustryInvoice", _Namespaces["rsm"], null));
         } // !IsReadableByThisReaderVersion()
 
 

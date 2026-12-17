@@ -312,6 +312,17 @@ namespace ZUGFeRD
         public Profile Profile { get; internal set; } = Profile.Basic;
 
         /// <summary>
+        /// Guideline ID (BT-24) as read from the invoice, also when it is not known (<see cref="Profile"/> is then
+        /// <see cref="Profile.Unknown"/>); null for invoices that were not loaded.
+        ///
+        /// Saving writes the profile's guideline ID.
+        /// An invoice with <see cref="Profile.Unknown"/> cannot be saved without a profile: pass one to Save().
+        ///
+        /// BT-24
+        /// </summary>
+        public string GuidelineID { get; internal set; }
+
+        /// <summary>
         /// Document name (free text)
         /// </summary>
         public string Name { get; set; }

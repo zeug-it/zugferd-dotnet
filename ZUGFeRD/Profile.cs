@@ -89,6 +89,7 @@ namespace ZUGFeRD
     {
         /// <summary>
         /// The only table of known guideline IDs (BT-24), keyed by the version whose reader reads them.
+        /// Guideline IDs that are not listed are read by the CII 2.3 reader as <see cref="Profile.Unknown"/>.
         /// </summary>
         private static readonly Dictionary<ZUGFeRDVersion, Dictionary<string, Profile>> _GuidelineIds = new Dictionary<ZUGFeRDVersion, Dictionary<string, Profile>>
         {
