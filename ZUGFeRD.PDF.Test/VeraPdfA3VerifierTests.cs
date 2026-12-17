@@ -36,6 +36,66 @@ public sealed class VeraPdfA3VerifierTests
     }
 
     [TestMethod]
+    public async Task RealJavaCliJarRejectsOrdinaryPdfAndAcceptsOfficialPdfA3()
+    {
+        string? java = Environment.GetEnvironmentVariable("JAVA_EXECUTABLE");
+        string? jar = Environment.GetEnvironmentVariable("VERAPDF_CLI_JAR");
+        if (string.IsNullOrEmpty(java) || string.IsNullOrEmpty(jar))
+            Assert.Inconclusive("Set JAVA_EXECUTABLE and VERAPDF_CLI_JAR to run real PDF/A validation through java -jar.");
+        var verifier = VeraPdfA3Verifier.ForCliJar(java!, jar!);
+        using var valid = File.OpenRead(PdfA3PreservationTests.Fixture);
+        Assert.IsTrue(await verifier.IsPdfA3BAsync(valid, CancellationToken.None));
+        using var invalid = File.OpenRead(Path.Combine(AppContext.BaseDirectory, "../../../dummy.pdf"));
+        Assert.IsFalse(await verifier.IsPdfA3BAsync(invalid, CancellationToken.None));
+    }
+
+    [TestMethod]
+    public void CliJarLauncherPassesPathsAsSingleArgumentsBeforeFixedValidationArguments()
+    {
+        // Spaces and shell metacharacters must reach the process unchanged as one argument each.
+        string directory = Directory.CreateTempSubdirectory("verapdf args; & $(x) ").FullName;
+        try
+        {
+            string java = Path.Combine(directory, "java & echo.exe");
+            string jar = Path.Combine(directory, "--flavour 1b cli-1.30.4.JAR");
+            File.WriteAllText(java, "");
+            File.WriteAllText(jar, "");
+            var verifier = VeraPdfA3Verifier.ForCliJar(java, jar);
+            Assert.AreEqual(java, verifier.FileName);
+            CollectionAssert.AreEqual(
+                new[] { "-jar", jar, "--format", "xml", "--flavour", "3b", "--maxfailuresdisplayed", "0", "--loglevel", "0", "/tmp/d.pdf" },
+                verifier.Arguments("/tmp/d.pdf"));
+            CollectionAssert.AreEqual(
+                new[] { "--format", "xml", "--flavour", "3b", "--maxfailuresdisplayed", "0", "--loglevel", "0", "/tmp/d.pdf" },
+                new VeraPdfA3Verifier(java).Arguments("/tmp/d.pdf"));
+        }
+        finally { Directory.Delete(directory, true); }
+    }
+
+    [TestMethod]
+    public void CliJarLauncherRequiresAbsoluteExistingJavaAndJar()
+    {
+        string directory = Directory.CreateTempSubdirectory("verapdf-launcher-").FullName;
+        try
+        {
+            string java = Path.Combine(directory, "java");
+            string jar = Path.Combine(directory, "cli.jar");
+            string script = Path.Combine(directory, "verapdf.bat");
+            File.WriteAllText(java, "");
+            File.WriteAllText(jar, "");
+            File.WriteAllText(script, "");
+            Assert.ThrowsExactly<ArgumentNullException>(() => VeraPdfA3Verifier.ForCliJar(null!, jar));
+            Assert.ThrowsExactly<ArgumentNullException>(() => VeraPdfA3Verifier.ForCliJar(java, null!));
+            Assert.ThrowsExactly<ArgumentException>(() => VeraPdfA3Verifier.ForCliJar("java", jar));
+            Assert.ThrowsExactly<ArgumentException>(() => VeraPdfA3Verifier.ForCliJar(java, "cli.jar"));
+            Assert.ThrowsExactly<ArgumentException>(() => VeraPdfA3Verifier.ForCliJar(java, Path.Combine(directory, "missing.jar")));
+            Assert.ThrowsExactly<ArgumentException>(() => VeraPdfA3Verifier.ForCliJar(java, script));
+            Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => VeraPdfA3Verifier.ForCliJar(java, jar, TimeSpan.Zero));
+        }
+        finally { Directory.Delete(directory, true); }
+    }
+
+    [TestMethod]
     public async Task HarmlessValidatorStubHasBoundedTimeoutAndCancellation()
     {
         if (OperatingSystem.IsWindows()) { Assert.Inconclusive("The harmless test stub uses a Unix executable script."); return; }
