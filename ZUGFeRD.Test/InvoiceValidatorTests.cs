@@ -539,6 +539,28 @@ namespace ZUGFeRD.Test
         }
 
         [TestMethod]
+        [DataRow(Profile.Comfort, "application/pdf", true)]
+        [DataRow(Profile.Comfort, "application/json", false)]
+        [DataRow(Profile.XRechnung, "text/csv", true)]
+        [DataRow(Profile.XRechnung, "application/xml", false)]
+        [DataRow(Profile.Extended, "application/json", true)]
+        [DataRow(Profile.Extended, "text/xml", true)]
+        [DataRow(Profile.Extended, "application/zip", false)]
+        public void AttachmentMimeCodeIsCheckedPerProfile(Profile profile, string mimeCode, bool allowed)
+        {
+            InvoiceDescriptor descriptor = CreateBalancedInvoice();
+            descriptor.AddAdditionalReferencedDocument("DOC-1", AdditionalReferencedDocumentTypeCode.ReferenceDocument,
+                attachmentBinaryObject: [1, 2, 3], filename: "attachment.bin");
+            descriptor.GetAdditionalReferencedDocuments()[0].MimeType = mimeCode;
+
+            ValidationResult result = InvoiceValidator.Validate(descriptor, ZUGFeRDVersion.Version26, profile);
+
+            Assert.AreEqual(allowed, result.IsValid, string.Join(Environment.NewLine, result.Messages));
+            Assert.AreEqual(allowed ? 0 : 1, result.Messages.Count(message => message.StartsWith("BR-CL-24:", StringComparison.Ordinal)));
+        }
+
+
+        [TestMethod]
         public void JsonAttachmentMimeCodeIsDerivedFromTheFilename()
         {
             AdditionalReferencedDocument document = new AdditionalReferencedDocument { Filename = "data.JSON" };
