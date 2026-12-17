@@ -651,6 +651,12 @@ namespace ZUGFeRD
         EmployerIdentificationNumber,
 
         /// <summary>
+        /// Taiwan Unified Business Number (UBN)
+        /// </summary>
+        [EnumStringValue("9960")]
+        TaiwanUnifiedBusinessNumber,
+
+        /// <summary>
         /// O.F.T.P. (ODETTE File Transfer Protocol)
         /// </summary>
         [EnumStringValue("AN")]

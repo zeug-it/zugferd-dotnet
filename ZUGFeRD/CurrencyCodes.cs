@@ -1098,5 +1098,11 @@ namespace ZUGFeRD
         /// </summary>
         [EnumStringValue("ZWG")]
         ZWG,
+
+        /// <summary>
+        /// Renminbi (offshore)
+        /// </summary>
+        [EnumStringValue("CNH")]
+        CNH
     }
 }

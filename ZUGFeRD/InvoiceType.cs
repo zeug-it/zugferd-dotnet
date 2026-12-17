@@ -453,6 +453,15 @@ namespace ZUGFeRD
         /// EN16931 interpretation: Invoice
         /// </summary>
         [EnumStringValue("877")]
-        FinalConstructionInvoice
+        FinalConstructionInvoice,
+
+        /// <summary>
+        /// Customs invoice
+        /// </summary>
+        /// <remarks>
+        /// EN16931 interpretation: Invoice (UNTDID 1001, EN 16931 code lists v18)
+        /// </remarks>
+        [EnumStringValue("935")]
+        CustomsInvoice
     }
 }

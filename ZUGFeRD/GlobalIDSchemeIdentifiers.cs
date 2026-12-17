@@ -1483,7 +1483,43 @@ namespace ZUGFeRD
         /// Oman Value Added Tax Identification Number (VATIN)
         /// </summary>
         [EnumStringValue("0248")]
-        OmanVatIdentificationNumber
+        OmanVatIdentificationNumber,
+
+        /// <summary>
+        /// The Chamber of Commerce &amp; Industry St. Eustatius &amp; Saba establishment number
+        /// </summary>
+        [EnumStringValue("0249")]
+        ChamberOfCommerceStEustatiusSabaEstablishmentNumber,
+
+        /// <summary>
+        /// SECD - Siemens Energy Classification Dictionary
+        /// </summary>
+        [EnumStringValue("0250")]
+        SiemensEnergyClassificationDictionary,
+
+        /// <summary>
+        /// The Bonaire Chamber of Commerce and Industry establishment number
+        /// </summary>
+        [EnumStringValue("0251")]
+        BonaireChamberOfCommerceEstablishmentNumber,
+
+        /// <summary>
+        /// BY (Factur-X 1.10 codedb value for party GlobalID/@schemeID; not an ISO/IEC 6523 code, no name in the Factur-X 1.10 code lists)
+        /// </summary>
+        /// <remarks>
+        /// Permitted by the Factur-X 1.10 EXTENDED Schematron for party GlobalID/@schemeID (codedb list 12), not for product GlobalID
+        /// </remarks>
+        [EnumStringValue("BY")]
+        BY,
+
+        /// <summary>
+        /// SE (Factur-X 1.10 codedb value for party GlobalID/@schemeID; not an ISO/IEC 6523 code, no name in the Factur-X 1.10 code lists)
+        /// </summary>
+        /// <remarks>
+        /// Permitted by the Factur-X 1.10 EXTENDED Schematron for party GlobalID/@schemeID (codedb list 12), not for product GlobalID
+        /// </remarks>
+        [EnumStringValue("SE")]
+        SE
     }
 
 }

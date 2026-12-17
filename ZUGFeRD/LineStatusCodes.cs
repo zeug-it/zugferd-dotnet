@@ -233,6 +233,48 @@ namespace ZUGFeRD
         Included = 26,
 
         /// <summary>
+        /// Upon receipt and verification of documents we shall cover you when due as per your instructions.
+        /// </summary>
+        [EnumStringValue("27")]
+        CoverWhenDueUponReceiptAndVerificationOfDocuments = 27,
+
+        /// <summary>
+        /// Upon receipt and verification of documents we shall authorize you to debit our account with you when due.
+        /// </summary>
+        [EnumStringValue("28")]
+        AuthorizeDebitWhenDueUponReceiptAndVerificationOfDocuments = 28,
+
+        /// <summary>
+        /// On receipt of your authenticated advice we shall cover you when due as per your instructions.
+        /// </summary>
+        [EnumStringValue("29")]
+        CoverWhenDueOnReceiptOfAuthenticatedAdvice = 29,
+
+        /// <summary>
+        /// On receipt of your authenticated advice we shall authorize you to debit our account with you when due.
+        /// </summary>
+        [EnumStringValue("30")]
+        AuthorizeDebitWhenDueOnReceiptOfAuthenticatedAdvice = 30,
+
+        /// <summary>
+        /// On receipt of your authenticated advice we shall credit your account with us when due.
+        /// </summary>
+        [EnumStringValue("31")]
+        CreditAccountWhenDueOnReceiptOfAuthenticatedAdvice = 31,
+
+        /// <summary>
+        /// A credit advice is requested for the direct debit.
+        /// </summary>
+        [EnumStringValue("32")]
+        CreditAdviceRequestedForDirectDebit = 32,
+
+        /// <summary>
+        /// A credit advice and acknowledgement are requested for the direct debit.
+        /// </summary>
+        [EnumStringValue("33")]
+        CreditAdviceAndAcknowledgementForDirectDebit = 33,
+
+        /// <summary>
         /// Request for information.
         /// </summary>
         [EnumStringValue("34")]
@@ -862,6 +904,12 @@ namespace ZUGFeRD
         /// This line is open.
         /// </summary>
         [EnumStringValue("118")]
-        Open = 118
+        Open = 118,
+
+        /// <summary>
+        /// The object or item is to be or has been observed.
+        /// </summary>
+        [EnumStringValue("119")]
+        Observe = 119
     }
 }

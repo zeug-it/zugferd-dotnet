@@ -470,6 +470,8 @@ namespace ZUGFeRD
             {
                 item.ApplicableProductCharacteristics.Add(new ApplicableProductCharacteristic()
                 {
+                    TypeCode = XmlUtils.NodeAsString(characteristicNode, "./ram:TypeCode", nsmgr),
+                    TypeCodeListID = EnumExtensions.StringToNullableEnum<ProductCharacteristicListIDs>(XmlUtils.NodeAsString(characteristicNode, "./ram:TypeCode/@listID", nsmgr)),
                     Description = XmlUtils.NodeAsString(characteristicNode, ".//ram:Description", nsmgr),
                     Value = XmlUtils.NodeAsString(characteristicNode, ".//ram:Value", nsmgr),
                 });
