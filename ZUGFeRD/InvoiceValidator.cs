@@ -58,7 +58,30 @@ namespace ZUGFeRD
         }
 
 
+        // BR-CL-24 (EN 16931, XRechnung) and Factur-X 1.10.0 EXTENDED code list 20 for BT-125-1.
+        private static readonly HashSet<string> _En16931MimeCodes = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "application/pdf", "image/png", "image/jpeg", "text/csv",
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            "application/vnd.oasis.opendocument.spreadsheet"
+        };
+        private static readonly HashSet<string> _ExtendedMimeCodes = new HashSet<string>(_En16931MimeCodes, StringComparer.Ordinal)
+        {
+            "application/json", "application/xml", "text/xml"
+        };
+
+
         public static ValidationResult Validate(InvoiceDescriptor descriptor, ZUGFeRDVersion version)
+        {
+            return Validate(descriptor, version, descriptor?.Profile ?? Profile.Basic);
+        } // !Validate()
+
+
+        /// <summary>
+        /// Validates the invoice for the given profile, e.g. the profile passed to <see cref="InvoiceDescriptor.Save(System.IO.Stream, ZUGFeRDVersion, Profile?, ZUGFeRDFormats, InvoiceFormatOptions)"/>.
+        /// The profile selects the allowed attachment MIME codes (BT-125-1): EXTENDED allows nine, all other profiles the six of BR-CL-24.
+        /// </summary>
+        public static ValidationResult Validate(InvoiceDescriptor descriptor, ZUGFeRDVersion version, Profile profile)
         {
             ValidationResult retval = new ValidationResult()
             {
@@ -341,6 +364,13 @@ namespace ZUGFeRD
             foreach (AdditionalReferencedDocument document in documents.Where(d => d != null && !String.IsNullOrWhiteSpace(d.Filename) && d.AttachmentBinaryObject == null))
             {
                 retval.Messages.Add(String.Format(CultureInfo.InvariantCulture, "BT-125: Attachment [{0}] of document reference [{1}] has no valid binary content", document.Filename, document.ID));
+                retval.IsValid = false;
+            }
+
+            HashSet<string> allowedMimeCodes = profile == Profile.Extended ? _ExtendedMimeCodes : _En16931MimeCodes;
+            foreach (AdditionalReferencedDocument document in documents.Where(d => d?.AttachmentBinaryObject != null && !allowedMimeCodes.Contains(d.MimeType)))
+            {
+                retval.Messages.Add(String.Format(CultureInfo.InvariantCulture, "BR-CL-24: MIME code [{0}] of attachment [{1}] is not allowed in profile [{2}]", document.MimeType, document.Filename, profile));
                 retval.IsValid = false;
             }
 
