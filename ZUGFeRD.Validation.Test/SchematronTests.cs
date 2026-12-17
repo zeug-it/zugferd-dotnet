@@ -31,15 +31,64 @@ public class SchematronTests
     {
         var root = SampleRoot;
         var count = 0;
+        var warnings = 0;
         foreach (var file in Directory.EnumerateFiles(root, "*.xml", SearchOption.AllDirectories))
         {
             if (file.Contains("XRECHNUNG")) continue;
             using var xml = File.OpenRead(file);
             var result = SchematronValidator.Validate(xml);
             Assert.IsTrue(result.IsValid, file + " " + string.Join(";", result.Findings.Select(f => f.Id + ":" + f.Message)));
+            warnings += result.Findings.Count(f => f.Severity == SchematronSeverity.Warning);
             count++;
         }
         Assert.AreEqual(57, count);
+        Assert.AreEqual(2, warnings);
+    }
+
+    [TestMethod]
+    public void PublishedVersion26SamplesPassAllFiveProfiles()
+    {
+        var count = 0;
+        foreach (var file in Directory.EnumerateFiles(SampleRoot26, "*.xml", SearchOption.AllDirectories))
+        {
+            if (file.Contains("XRECHNUNG")) continue;
+            using var xml = File.OpenRead(file);
+            var result = SchematronValidator.Validate(xml, ZUGFeRDVersion.Version26);
+            Assert.IsTrue(result.IsValid, file + " " + string.Join(";", result.Findings.Select(f => f.Id + ":" + f.Message)));
+            Assert.AreEqual(ZUGFeRDVersion.Version26, result.Version);
+            count++;
+        }
+        Assert.AreEqual(61, count);
+    }
+
+    [TestMethod]
+    [DataRow(Profile.Minimum)]
+    [DataRow(Profile.BasicWL)]
+    [DataRow(Profile.Basic)]
+    [DataRow(Profile.Comfort)]
+    [DataRow(Profile.Extended)]
+    public void Version26WriterOutputPassesOfficialRules(Profile profile)
+    {
+        using var xml = new MemoryStream();
+        ContactWriterTests.CreateInvoice().Save(xml, ZUGFeRDVersion.Version26, profile, ZUGFeRDFormats.CII);
+        xml.Position = 0;
+        var result = SchematronValidator.Validate(xml, ZUGFeRDVersion.Version26, profile);
+        Assert.IsTrue(result.IsValid, string.Join(";", result.Findings.Select(f => f.Id + ":" + f.Message)));
+    }
+
+    [TestMethod]
+    [DataRow(ZUGFeRDVersion.Version252, true)]
+    [DataRow(ZUGFeRDVersion.Version26, false)]
+    public void VersionSelectsItsOwnRules(ZUGFeRDVersion version, bool fails)
+    {
+        // BR-CO-09: Factur-X 1.10.0 added the VAT prefix SS (South Sudan); 1.09.2 rejects it.
+        var document = System.Xml.Linq.XDocument.Load(Path.Combine(SampleRoot26, "0. MINIMUM_nicht-mehr-unterstuetzt/MINIMUM_Rechnung/MINIMUM_Rechnung.xml"));
+        System.Xml.Linq.XNamespace ram = "urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100";
+        document.Descendants(ram + "ID").Single(e => (string?)e.Attribute("schemeID") == "VA").Value = "SS123456788";
+        using var xml = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(document.ToString()));
+        var result = SchematronValidator.Validate(xml, version);
+        Assert.AreEqual(fails, result.Findings.Any(f => f.Id == "BR-CO-09"));
+        Assert.AreEqual(!fails, result.IsValid);
     }
 
     [TestMethod]
@@ -175,4 +224,5 @@ public class SchematronTests
     }
 
     private static string SampleRoot => Path.GetFullPath("../../../../documentation/zugferd252de/Beispiele", AppContext.BaseDirectory);
+    private static string SampleRoot26 => Path.GetFullPath("../../../../documentation/zugferd26de/Beispiele", AppContext.BaseDirectory);
 }
