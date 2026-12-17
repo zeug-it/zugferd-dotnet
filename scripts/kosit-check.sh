@@ -218,7 +218,10 @@ awk -v targets="$TARGETS" -v failures="$failures" -v accepted="$accepted" -v sum
     printf "accepted findings (kosit-accepted.tsv): %d\n", nacc >summary
   }
 ' "$accepted" "$failures" "$work/parsed.txt" | LC_ALL=C sort -u >"$work/current-pairs.tsv"
-echo "golden test failures: $(wc -l <"$failures" | tr -d ' '); missing gated target outputs: $(grep -c "$(printf '\t')MISSING" "$work/current-pairs.tsv" || true)" >>"$summary"
+# most are expected: a version/format/profile combination the writer rejects (UnsupportedException), an XRechnung
+# output of a source without BT-10/34/49 (MissingDataException), or a source that does not load (XmlException).
+# Only a gated target output that is missing counts (see below), so the total alone says nothing.
+echo "golden test failures: $(wc -l <"$failures" | tr -d ' ') ($(awk '{ n[$NF]++ } END { for (e in n) { printf "%s%s %d", s, e, n[e]; s = ", " } }' "$failures"), of which unloadable sources: $(grep -c ' load ' "$failures" || true)); missing gated target outputs: $(grep -c "$(printf '\t')MISSING" "$work/current-pairs.tsv" || true)" >>"$summary"
 echo "findings (output, rule ID): $(wc -l <"$work/current-pairs.tsv" | tr -d ' ')" >>"$summary"
 if [ -s "$work/accepted-unused.tsv" ]; then
   echo "notice: entries of scripts/kosit-accepted.tsv that matched no finding; remove them:"
