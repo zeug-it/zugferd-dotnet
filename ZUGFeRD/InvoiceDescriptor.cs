@@ -317,6 +317,12 @@ namespace ZUGFeRD
         public string Name { get; set; }
 
         /// <summary>
+        /// Language of the document, as a language code (e.g. "de" or "en"), BT-X-4.
+        /// Only written in profile Extended.
+        /// </summary>
+        public string Language { get; set; }
+
+        /// <summary>
         /// Indicates the type of the document, if it represents an invoice, a credit note or one of the available 'sub types'
         ///
         /// BT-3. Null when the read code is missing or unknown.
