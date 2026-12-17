@@ -180,6 +180,7 @@ namespace ZUGFeRD
                     }
                 case ZUGFeRDVersion.Version23:
                 case ZUGFeRDVersion.Version252:
+                case ZUGFeRDVersion.Version26: // Factur-X 1.10 keeps the 1p0 identifiers
                     switch (profile)
                     {
                         case Profile.Minimum: return "urn:factur-x.eu:1p0:minimum";

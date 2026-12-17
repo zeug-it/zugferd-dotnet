@@ -54,9 +54,9 @@ namespace ZUGFeRD
         /// <param name="options">Optional `InvoiceFormatOptions`</param>
         public override void Save(InvoiceDescriptor descriptor, Stream stream, ZUGFeRDFormats format = ZUGFeRDFormats.CII, InvoiceFormatOptions options = null)
         {
-            if (_Version == ZUGFeRDVersion.Version252 && format != ZUGFeRDFormats.CII)
+            if (_Version.IsAtLeast252() && format != ZUGFeRDFormats.CII)
             {
-                throw new UnsupportedException("ZUGFeRD 2.5.2 output is supported only in CII format.");
+                throw new UnsupportedException($"ZUGFeRD {_Version.GetDottedVersion()} output is supported only in CII format.");
             }
 
             IInvoiceDescriptorWriter writer = null;
@@ -96,7 +96,7 @@ namespace ZUGFeRD
                 return false;
             }
 
-            if (_Version == ZUGFeRDVersion.Version252 && descriptor.Profile == Profile.Extended)
+            if (_Version.IsAtLeast252() && descriptor.Profile == Profile.Extended)
             {
                 foreach (ManufacturerParty manufacturer in descriptor.GetTradeLineItems().Select(line => line.Manufacturer).Where(party => party != null))
                 {
