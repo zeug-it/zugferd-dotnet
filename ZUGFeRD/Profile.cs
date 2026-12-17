@@ -87,69 +87,119 @@ namespace ZUGFeRD
 
     public static class ProfileExtensions
     {
+        /// <summary>
+        /// The only table of known guideline IDs (BT-24), keyed by the version whose reader reads them.
+        /// Guideline IDs that are not listed are read by the CII 2.3 reader as <see cref="Profile.Unknown"/>.
+        /// </summary>
+        private static readonly Dictionary<ZUGFeRDVersion, Dictionary<string, Profile>> _GuidelineIds = new Dictionary<ZUGFeRDVersion, Dictionary<string, Profile>>
+        {
+            {
+                ZUGFeRDVersion.Version1, new Dictionary<string, Profile>(StringComparer.OrdinalIgnoreCase)
+                {
+                    { "urn:ferd:invoice:1.0:basic", Profile.Basic },
+                    { "urn:ferd:invoice:rc:basic", Profile.Basic },
+                    { "urn:ferd:CrossIndustryDocument:invoice:1p0:basic", Profile.Basic },
+                    { "urn:ferd:invoice:1.0:comfort", Profile.Comfort },
+                    { "urn:ferd:invoice:rc:comfort", Profile.Comfort },
+                    { "urn:ferd:CrossIndustryDocument:invoice:1p0:comfort", Profile.Comfort },
+                    { "urn:ferd:CrossIndustryDocument:invoice:1p0:E", Profile.Comfort },
+                    { "urn:ferd:invoice:1.0:extended", Profile.Extended },
+                    { "urn:ferd:invoice:rc:extended", Profile.Extended },
+                    { "urn:ferd:CrossIndustryDocument:invoice:1p0:extended", Profile.Extended },
+                }
+            },
+            {
+                ZUGFeRDVersion.Version20, new Dictionary<string, Profile>(StringComparer.OrdinalIgnoreCase)
+                {
+                    { "urn:FacturX.de:2p0:minimum", Profile.Minimum },
+                    { "urn:zugferd.de:2p0:minimum", Profile.Minimum },
+                    { "urn:cen.eu:en16931:2017#compliant#urn:FacturX.de:2p0:basic", Profile.Basic },
+                    { "urn:cen.eu:en16931:2017#compliant#urn:zugferd.de:2p0:basic", Profile.Basic },
+                    { "urn:FacturX.de:2p0:basicwl", Profile.BasicWL },
+                    { "urn:zugferd.de:2p0:basicwl", Profile.BasicWL },
+                    // "urn:cen.eu:en16931:2017" (COMFORT) is shared with 2.3 and read by the 2.3 reader
+                    { "urn:cen.eu:en16931:2017#compliant#urn:FacturX.de:2p0:comfort", Profile.Comfort },
+                    { "urn:cen.eu:en16931:2017#compliant#urn:zugferd.de:2p0:comfort", Profile.Comfort },
+                    { "urn:cen.eu:en16931:2017#conformant#urn:FacturX.de:2p0:extended", Profile.Extended },
+                    { "urn:cen.eu:en16931:2017#conformant#urn:zugferd.de:2p0:extended", Profile.Extended },
+                }
+            },
+            {
+                ZUGFeRDVersion.Version23, new Dictionary<string, Profile>(StringComparer.OrdinalIgnoreCase)
+                {
+                    // Peppol BIS Billing 3.0 (UBL), EN 16931 compliant
+                    { "urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:billing:3.0", Profile.Comfort },
+
+                    { "urn:factur-x.eu:1p0:minimum", Profile.Minimum },
+                    { "urn:cen.eu:en16931:2017#compliant#urn:factur-x.eu:1p0:basic", Profile.Basic },
+                    { "urn:factur-x.eu:1p0:basicwl", Profile.BasicWL },
+                    { "urn:cen.eu:en16931:2017", Profile.Comfort },
+                    { "urn:cen.eu:en16931:2017#conformant#urn:factur-x.eu:1p0:extended", Profile.Extended },
+                    { "urn:cen.eu:en16931:2017#compliant#urn:xoev-de:kosit:standard:xrechnung_1.2", Profile.XRechnung1 },
+                    { "urn:cen.eu:en16931:2017#compliant#urn:xoev-de:kosit:standard:xrechnung_2.0", Profile.XRechnung },
+                    { "urn:cen.eu:en16931:2017#compliant#urn:xoev-de:kosit:standard:xrechnung_2.1", Profile.XRechnung },
+                    { "urn:cen.eu:en16931:2017#compliant#urn:xoev-de:kosit:standard:xrechnung_2.2", Profile.XRechnung },
+                    { "urn:cen.eu:en16931:2017#compliant#urn:xoev-de:kosit:standard:xrechnung_2.3", Profile.XRechnung },
+                    { "urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0", Profile.XRechnung },
+                    { "urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0#conformant#urn:xeinkauf.de:kosit:extension:xrechnung_3.0", Profile.XRechnung },
+                    { "urn.cpro.gouv.fr:1p0:ereporting", Profile.EReporting },
+                }
+            },
+        };
+
+
         internal static Profile FromString(this Profile _, string s)
         {
-            var profileMap = new Dictionary<string, Profile>(StringComparer.OrdinalIgnoreCase)
+            string id = s?.Trim();
+            foreach (Dictionary<string, Profile> ids in _GuidelineIds.Values)
             {
-                // Peppol BIS Billing 3.0 (UBL), EN 16931 compliant
-                { "urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:billing:3.0", Profile.Comfort },
-
-                // v1
-                { "urn:ferd:invoice:1.0:basic", Profile.Basic },
-                { "urn:ferd:invoice:rc:basic", Profile.Basic },
-                { "urn:ferd:CrossIndustryDocument:invoice:1p0:basic", Profile.Basic },
-                { "urn:ferd:invoice:1.0:comfort", Profile.Comfort },
-                { "urn:ferd:invoice:rc:comfort", Profile.Comfort },
-                { "urn:ferd:CrossIndustryDocument:invoice:1p0:comfort", Profile.Comfort },
-                { "urn:ferd:CrossIndustryDocument:invoice:1p0:E", Profile.Comfort },
-                { "urn:ferd:invoice:1.0:extended", Profile.Extended },
-                { "urn:ferd:invoice:rc:extended", Profile.Extended },
-                { "urn:ferd:CrossIndustryDocument:invoice:1p0:extended", Profile.Extended },
-
-                // v2
-                { "urn:FacturX.de:2p0:minimum", Profile.Minimum },
-                { "urn:zugferd.de:2p0:minimum", Profile.Minimum },
-                { "urn:cen.eu:en16931:2017#compliant#urn:FacturX.de:2p0:basic", Profile.Basic },
-                { "urn:cen.eu:en16931:2017#compliant#urn:zugferd.de:2p0:basic", Profile.Basic },
-                { "urn:FacturX.de:2p0:basicwl", Profile.BasicWL },
-                { "urn:zugferd.de:2p0:basicwl", Profile.BasicWL },
-                { "urn:cen.eu:en16931:2017", Profile.Comfort },
-                { "urn:cen.eu:en16931:2017#compliant#urn:FacturX.de:2p0:comfort", Profile.Comfort },
-                { "urn:cen.eu:en16931:2017#compliant#urn:zugferd.de:2p0:comfort", Profile.Comfort },
-                { "urn:cen.eu:en16931:2017#conformant#urn:FacturX.de:2p0:extended", Profile.Extended },
-                { "urn:cen.eu:en16931:2017#conformant#urn:zugferd.de:2p0:extended", Profile.Extended },
-
-                // v2.3
-                { "urn:factur-x.eu:1p0:minimum", Profile.Minimum },
-                { "urn:cen.eu:en16931:2017#compliant#urn:factur-x.eu:1p0:basic", Profile.Basic },
-                { "urn:factur-x.eu:1p0:basicwl", Profile.BasicWL },
-                // { "urn:cen.eu:en16931:2017", Profile.Comfort }, already inserted for v2. In case we remove v2, this line should be uncommented
-                { "urn:cen.eu:en16931:2017#conformant#urn:factur-x.eu:1p0:extended", Profile.Extended },
-                { "urn:cen.eu:en16931:2017#compliant#urn:xoev-de:kosit:standard:xrechnung_1.2", Profile.XRechnung1 },
-                { "urn:cen.eu:en16931:2017#compliant#urn:xoev-de:kosit:standard:xrechnung_2.0", Profile.XRechnung },
-                { "urn:cen.eu:en16931:2017#compliant#urn:xoev-de:kosit:standard:xrechnung_2.1", Profile.XRechnung },
-                { "urn:cen.eu:en16931:2017#compliant#urn:xoev-de:kosit:standard:xrechnung_2.2", Profile.XRechnung },
-                { "urn:cen.eu:en16931:2017#compliant#urn:xoev-de:kosit:standard:xrechnung_2.3", Profile.XRechnung },
-                { "urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0", Profile.XRechnung },
-                { "urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0#conformant#urn:xeinkauf.de:kosit:extension:xrechnung_3.0", Profile.XRechnung },
-                { "urn.cpro.gouv.fr:1p0:ereporting", Profile.EReporting }
-            };
-
-            if (s != null && profileMap.TryGetValue(s.Trim(), out Profile profile))
-            {
-                return profile;
+                if (id != null && ids.TryGetValue(id, out Profile profile))
+                {
+                    return profile;
+                }
             }
-            else
-            {
-                return Profile.Unknown;
-            }
+
+            return Profile.Unknown;
         } // !FromString()
+
+
+        /// <summary>
+        /// Returns the version whose reader reads the guideline ID (BT-24), or null when the ID is not known.
+        /// </summary>
+        internal static ZUGFeRDVersion? GetGuidelineVersion(string guidelineId)
+        {
+            string id = guidelineId?.Trim();
+            foreach (KeyValuePair<ZUGFeRDVersion, Dictionary<string, Profile>> entry in _GuidelineIds)
+            {
+                if (id != null && entry.Value.ContainsKey(id))
+                {
+                    return entry.Key;
+                }
+            }
+
+            return null;
+        } // !GetGuidelineVersion()
 
 
         internal static string EnumToString(this Profile profile, ZUGFeRDVersion version)
         {
             return profile.ToGuidelineId(version)
                 ?? throw new UnsupportedException($"Profile {profile} is not supported for ZUGFeRD {version.EnumToString()}.");
+        } // !EnumToString()
+
+
+        /// <summary>
+        /// Guideline ID (BT-24) to write: <paramref name="guidelineId"/> (as read, see <see cref="InvoiceDescriptor.GuidelineID"/>)
+        /// when it is a known extension of the profile's guideline ID, e.g. the XRechnung extension; otherwise the profile's own ID.
+        /// An unknown or foreign guideline ID is never written, so the written ID always matches the profile.
+        /// </summary>
+        internal static string EnumToString(this Profile profile, ZUGFeRDVersion version, string guidelineId)
+        {
+            string own = profile.EnumToString(version);
+            bool isExtension = guidelineId != null
+                && guidelineId.StartsWith(own + "#conformant#", StringComparison.OrdinalIgnoreCase)
+                && default(Profile).FromString(guidelineId) == profile;
+            return isExtension ? guidelineId : own;
         } // !EnumToString()
 
 

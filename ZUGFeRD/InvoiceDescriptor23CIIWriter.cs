@@ -114,7 +114,7 @@ namespace ZUGFeRD
 
             _Writer.WriteStartElement("ram", "GuidelineSpecifiedDocumentContextParameter");
             //Gruppierung der Anwendungsempfehlungsinformationen
-            _Writer.WriteElementString("ram", "ID", this._Descriptor.Profile.EnumToString(_Version));
+            _Writer.WriteElementString("ram", "ID", this._Descriptor.Profile.EnumToString(_Version, this._Descriptor.GuidelineID));
             _Writer.WriteEndElement(); // !ram:GuidelineSpecifiedDocumentContextParameter
             _Writer.WriteEndElement(); // !rsm:ExchangedDocumentContext
             #endregion

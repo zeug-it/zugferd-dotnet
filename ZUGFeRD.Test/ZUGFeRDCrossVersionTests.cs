@@ -2392,6 +2392,78 @@ namespace ZUGFeRD.Test
 
 
         /// <summary>
+        /// Known guideline IDs keep their reader and profile; an unknown one is read by the CII 2.3 reader as Profile.Unknown.
+        /// </summary>
+        [TestMethod]
+        [DataRow("urn:cen.eu:en16931:2017", ZUGFeRDVersion.Version23, Profile.Comfort)]
+        [DataRow("urn:cen.eu:en16931:2017#compliant#urn:xoev-de:kosit:standard:xrechnung_2.1", ZUGFeRDVersion.Version23, Profile.XRechnung)]
+        [DataRow("urn:cen.eu:en16931:2017#compliant#urn:zugferd.de:2p0:basic", ZUGFeRDVersion.Version20, Profile.Basic)]
+        [DataRow("urn:cen.eu:EN16931:2017#conformant#urn:FacturX.de:2p0:extended", ZUGFeRDVersion.Version20, Profile.Extended)]
+        [DataRow("urn:zugferd.de:2p0:minimum", ZUGFeRDVersion.Version20, Profile.Minimum)]
+        [DataRow("urn:cen.eu:en16931:2017#compliant#urn:example:cius:1.0", ZUGFeRDVersion.Version23, Profile.Unknown)]
+        public void TestGuidelineIdSelectsReaderAndProfile(string guidelineId, ZUGFeRDVersion expectedVersion, Profile expectedProfile)
+        {
+            InvoiceDescriptor source = this._InvoiceProvider.CreateInvoice();
+            byte[] xml = Encoding.UTF8.GetBytes(_saveToString(source, ZUGFeRDVersion.Version23, Profile.Comfort)
+                .Replace(">urn:cen.eu:en16931:2017<", ">" + guidelineId + "<"));
+
+            Assert.AreEqual(expectedVersion, InvoiceDescriptor.GetVersion(new MemoryStream(xml)));
+            InvoiceDescriptor loaded = InvoiceDescriptor.Load(new MemoryStream(xml));
+            Assert.AreEqual(expectedProfile, loaded.Profile);
+            Assert.AreEqual(guidelineId, loaded.GuidelineID);
+            Assert.AreEqual(source.InvoiceNo, loaded.InvoiceNo);
+        } // !TestGuidelineIdSelectsReaderAndProfile()
+
+
+        /// <summary>
+        /// An invoice with an unknown guideline ID cannot be saved without a profile; with a profile, that profile's
+        /// guideline ID is written, never the unknown one.
+        /// </summary>
+        [TestMethod]
+        public void TestUnknownGuidelineIdIsNotWritten()
+        {
+            const string unknown = "urn:cen.eu:en16931:2017#compliant#urn:example:cius:1.0";
+            string xml = _saveToString(this._InvoiceProvider.CreateInvoice(), ZUGFeRDVersion.Version23, Profile.Comfort)
+                .Replace(">urn:cen.eu:en16931:2017<", ">" + unknown + "<");
+            InvoiceDescriptor loaded = InvoiceDescriptor.Load(new MemoryStream(Encoding.UTF8.GetBytes(xml)));
+
+            using MemoryStream ms = new();
+            Assert.ThrowsExactly<UnsupportedException>(() => loaded.Save(ms, ZUGFeRDVersion.Version23));
+            Assert.AreEqual(0, ms.Length);
+
+            string saved = _saveToString(loaded, ZUGFeRDVersion.Version23, Profile.Comfort);
+            StringAssert.Contains(saved, ">urn:cen.eu:en16931:2017<");
+            Assert.IsFalse(saved.Contains(unknown));
+        } // !TestUnknownGuidelineIdIsNotWritten()
+
+
+        /// <summary>
+        /// The XRechnung extension guideline ID survives a load/save round trip with the XRechnung profile (CII and UBL);
+        /// other profiles write their own guideline ID.
+        /// </summary>
+        [TestMethod]
+        [DataRow(ZUGFeRDFormats.CII)]
+        [DataRow(ZUGFeRDFormats.UBL)]
+        public void TestXRechnungExtensionGuidelineIdRoundTrip(ZUGFeRDFormats format)
+        {
+            const string standard = "urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0";
+            const string extension = standard + "#conformant#urn:xeinkauf.de:kosit:extension:xrechnung_3.0";
+            string xml = _saveToString(this._InvoiceProvider.CreateInvoice(), ZUGFeRDVersion.Version23, Profile.XRechnung, format)
+                .Replace(">" + standard + "<", ">" + extension + "<");
+            InvoiceDescriptor loaded = InvoiceDescriptor.Load(new MemoryStream(Encoding.UTF8.GetBytes(xml)));
+            Assert.AreEqual(Profile.XRechnung, loaded.Profile);
+            Assert.AreEqual(extension, loaded.GuidelineID);
+
+            StringAssert.Contains(_saveToString(loaded, ZUGFeRDVersion.Version23, Profile.XRechnung, format), ">" + extension + "<");
+            StringAssert.Contains(_saveToString(loaded, ZUGFeRDVersion.Version23, Profile.Comfort, format), ">urn:cen.eu:en16931:2017<");
+            if (format == ZUGFeRDFormats.CII)
+            {
+                StringAssert.Contains(_saveToString(loaded, ZUGFeRDVersion.Version23, Profile.Extended), ">urn:cen.eu:en16931:2017#conformant#urn:factur-x.eu:1p0:extended<");
+            }
+        } // !TestXRechnungExtensionGuidelineIdRoundTrip()
+
+
+        /// <summary>
         /// Disposed streams raise the documented exception; non-seekable input is read exactly once (issue #47).
         /// </summary>
         [TestMethod]

@@ -69,13 +69,14 @@ namespace ZUGFeRD
             {
                 IsTest = XmlUtils.NodeAsBool(doc.DocumentElement, "/rsm:CrossIndustryInvoice/rsm:ExchangedDocumentContext/ram:TestIndicator/udt:Indicator", nsmgr) ?? false,
                 BusinessProcess = XmlUtils.NodeAsString(doc.DocumentElement, "/rsm:CrossIndustryInvoice/rsm:ExchangedDocumentContext/ram:BusinessProcessSpecifiedDocumentContextParameter/ram:ID", nsmgr),
-                Profile = default(Profile).FromString(XmlUtils.NodeAsString(doc.DocumentElement, "/rsm:CrossIndustryInvoice/rsm:ExchangedDocumentContext/ram:GuidelineSpecifiedDocumentContextParameter/ram:ID", nsmgr)),
+                GuidelineID = XmlUtils.NodeAsString(doc.DocumentElement, "/rsm:CrossIndustryInvoice/rsm:ExchangedDocumentContext/ram:GuidelineSpecifiedDocumentContextParameter/ram:ID", nsmgr)?.Trim(),
                 Name = XmlUtils.NodeAsString(doc.DocumentElement, "/rsm:CrossIndustryInvoice/rsm:ExchangedDocument/ram:Name", nsmgr),
                 Language = XmlUtils.NodeAsString(doc.DocumentElement, "/rsm:CrossIndustryInvoice/rsm:ExchangedDocument/ram:LanguageID", nsmgr),
                 Type = EnumExtensions.StringToNullableEnum<InvoiceType>(XmlUtils.NodeAsString(doc.DocumentElement, "/rsm:CrossIndustryInvoice/rsm:ExchangedDocument/ram:TypeCode", nsmgr)),
                 InvoiceNo = XmlUtils.NodeAsString(doc.DocumentElement, "/rsm:CrossIndustryInvoice/rsm:ExchangedDocument/ram:ID", nsmgr),
                 InvoiceDate = DataTypeReader.ReadFormattedIssueDateTime(doc.DocumentElement, "/rsm:CrossIndustryInvoice/rsm:ExchangedDocument/ram:IssueDateTime", nsmgr)
             };
+            retval.Profile = default(Profile).FromString(retval.GuidelineID);
 
             // list namespaces in nsmgr
 
@@ -470,24 +471,9 @@ namespace ZUGFeRD
 
         public override bool IsReadableByThisReaderVersion(RootInfo root)
         {
-            List<string> validURIs = new List<string>()
-                {
-                    "urn:cen.eu:en16931:2017#conformant#urn:factur-x.eu:1p0:extended", // Factur-X 1.03 EXTENDED
-                    "urn:cen.eu:en16931:2017",  // Profil EN 16931 (COMFORT)
-                    "urn:cen.eu:en16931:2017#compliant#urn:factur-x.eu:1p0:basic", // BASIC
-                    "urn:factur-x.eu:1p0:basicwl", // BASIC WL
-                    "urn:factur-x.eu:1p0:minimum", // MINIMUM
-                    "urn:cen.eu:en16931:2017#compliant#urn:xoev-de:kosit:standard:xrechnung_1.2", // XRechnung 1.2
-                    "urn:cen.eu:en16931:2017#compliant#urn:xoev-de:kosit:standard:xrechnung_2.0", // XRechnung 2.0
-                    "urn:cen.eu:en16931:2017#compliant#urn:xoev-de:kosit:standard:xrechnung_2.1", // XRechnung 2.1
-                    "urn:cen.eu:en16931:2017#compliant#urn:xoev-de:kosit:standard:xrechnung_2.2", // XRechnung 2.2
-                    "urn:cen.eu:en16931:2017#compliant#urn:xoev-de:kosit:standard:xrechnung_2.3", // XRechnung 2.3
-                    "urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0", // XRechnung 3.0
-                    "urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0#conformant#urn:xeinkauf.de:kosit:extension:xrechnung_3.0", // XRechnung 3.0
-                    "urn.cpro.gouv.fr:1p0:ereporting" //Factur-X E-reporting
-                };
-
-            return _IsReadableByThisReaderVersion(root, "CrossIndustryInvoice", _Namespaces["rsm"], validURIs);
+            // also reads unknown guideline IDs, as Profile.Unknown with InvoiceDescriptor.GuidelineID
+            return _IsReadableByThisReaderVersion(root, "CrossIndustryInvoice", _Namespaces["rsm"], ZUGFeRDVersion.Version23)
+                || (!String.IsNullOrEmpty(root.GuidelineID) && _IsReadableByThisReaderVersion(root, "CrossIndustryInvoice", _Namespaces["rsm"], null));
         } // !IsReadableByThisReaderVersion()
 
 

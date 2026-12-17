@@ -70,12 +70,13 @@ namespace ZUGFeRD
             {
                 IsTest = XmlUtils.NodeAsBool(doc.DocumentElement, "//rsm:ExchangedDocumentContext/ram:TestIndicator/udt:Indicator", nsmgr) ?? false,
                 BusinessProcess = XmlUtils.NodeAsString(doc.DocumentElement, "//ram:BusinessProcessSpecifiedDocumentContextParameter/ram:ID", nsmgr),
-                Profile = default(Profile).FromString(XmlUtils.NodeAsString(doc.DocumentElement, "//ram:GuidelineSpecifiedDocumentContextParameter/ram:ID", nsmgr)),
+                GuidelineID = XmlUtils.NodeAsString(doc.DocumentElement, "//ram:GuidelineSpecifiedDocumentContextParameter/ram:ID", nsmgr)?.Trim(),
                 Name = XmlUtils.NodeAsString(doc.DocumentElement, "//rsm:ExchangedDocument/ram:Name", nsmgr),
                 Type = EnumExtensions.StringToNullableEnum<InvoiceType>(XmlUtils.NodeAsString(doc.DocumentElement, "//rsm:ExchangedDocument/ram:TypeCode", nsmgr)),
                 InvoiceNo = XmlUtils.NodeAsString(doc.DocumentElement, "//rsm:ExchangedDocument/ram:ID", nsmgr),
                 InvoiceDate = XmlUtils.NodeAsDateTime(doc.DocumentElement, "//rsm:ExchangedDocument/ram:IssueDateTime/udt:DateTimeString", nsmgr)
             };
+            retval.Profile = default(Profile).FromString(retval.GuidelineID);
 
             foreach (XmlNode node in doc.SelectNodes("//rsm:ExchangedDocument/ram:IncludedNote", nsmgr))
             {
@@ -351,22 +352,7 @@ namespace ZUGFeRD
 
         public override bool IsReadableByThisReaderVersion(RootInfo root)
         {
-            List<string> validURIs = new List<string>()
-                {
-                    "urn:cen.eu:EN16931:2017#conformant#urn:FacturX.de:2p0:extended", // Profil EXTENDED
-                    "urn:cen.eu:en16931:2017#conformant#urn:zugferd.de:2p0:extended", // Legacy EXTENDED
-                    "urn:cen.eu:EN16931:2017", // Profil EN 16931 (COMFORT)" +
-                    "urn:cen.eu:en16931:2017#compliant#urn:FacturX.de:2p0:comfort", // Profil COMFORT
-                    "urn:cen.eu:en16931:2017#compliant#urn:zugferd.de:2p0:comfort", // Legacy COMFORT
-                    "urn:cen.eu:EN16931:2017#compliant#urn:FacturX.de:2p0:basic", // Profil BASIC
-                    "urn:cen.eu:en16931:2017#compliant#urn:zugferd.de:2p0:basic", // Legacy BASIC
-                    "urn:FacturX.de:2p0:basicwl", // Profil BASIC WL
-                    "urn:zugferd.de:2p0:basicwl", // Legacy BASIC WL
-                    "urn:FacturX.de:2p0:minimum" // Profil MINIMUM
-                    ,"urn:zugferd.de:2p0:minimum" // Legacy MINIMUM
-                };
-
-            return _IsReadableByThisReaderVersion(root, "CrossIndustryInvoice", _Namespaces["rsm"], validURIs);
+            return _IsReadableByThisReaderVersion(root, "CrossIndustryInvoice", _Namespaces["rsm"], ZUGFeRDVersion.Version20);
         } // !IsReadableByThisReaderVersion()
 
 
