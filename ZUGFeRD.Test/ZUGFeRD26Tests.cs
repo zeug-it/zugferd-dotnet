@@ -186,6 +186,43 @@ namespace ZUGFeRD.Test
         }
 
         [TestMethod]
+        [DataRow(Profile.Extended, 3)]
+        [DataRow(Profile.Comfort, 0)]
+        public void ChargeReasonTaxTypeCodeRoundTripsWithListId(Profile profile, int expectedCodes)
+        {
+            InvoiceDescriptor invoice = new InvoiceProvider().CreateInvoice();
+            invoice.AddTradeCharge(10m, CurrencyCodes.EUR, 1m, "Environmental tax", TaxTypes.VAT, TaxCategoryCodes.S, 19m);
+            TradeLineItem item = invoice.TradeLineItems[0];
+            item.AddSpecifiedTradeCharge(CurrencyCodes.EUR, 10m, 1m, "Environmental tax");
+            item.AddTradeCharge(CurrencyCodes.EUR, 10m, 1m, "Environmental tax");
+            List<TradeCharge> charges = new List<TradeCharge> { invoice.GetTradeCharges().Last(), item.GetSpecifiedTradeCharges().Last(), item.GetTradeCharges().Last() };
+            charges.ForEach(charge => charge.ReasonTaxTypeCode = TaxTypes.ENV);
+
+            XmlDocument document = _Save(invoice, profile);
+            XmlNamespaceManager ns = new XmlNamespaceManager(document.NameTable);
+            ns.AddNamespace("ram", Ram);
+            XmlNodeList codes = document.SelectNodes("//ram:ReasonCode[@listID='5153']", ns)!;
+            Assert.HasCount(expectedCodes, codes);
+            Assert.IsTrue(codes.Cast<XmlNode>().All(code => code.InnerText == "ENV"));
+            if (profile == Profile.Extended)
+            {
+                List<string> errors = _ValidateAgainstSchema(document, Path.Combine(PackagePath, "Schema", "4_Factur-X_1.10.0_EXTENDED", "Factur-X_1.10.0_EXTENDED.xsd"));
+                Assert.IsEmpty(errors, string.Join(Environment.NewLine, errors));
+
+                using MemoryStream stream = new MemoryStream();
+                document.Save(stream);
+                stream.Position = 0;
+                InvoiceDescriptor loaded = InvoiceDescriptor.Load(stream);
+                TradeLineItem loadedItem = loaded.TradeLineItems[0];
+                foreach (TradeCharge charge in new[] { loaded.GetTradeCharges().Last(), loadedItem.GetSpecifiedTradeCharges().Last(), loadedItem.GetTradeCharges().Last() })
+                {
+                    Assert.AreEqual(TaxTypes.ENV, charge.ReasonTaxTypeCode);
+                    Assert.IsNull(charge.ReasonCode);
+                }
+            }
+        }
+
+        [TestMethod]
         public void NegativeUnitPriceInExtendedIsNotBlocked()
         {
             // Records today's behaviour: neither the writer nor InvoiceValidator rejects a negative net unit price (1.10 EXTENDED permits it).
