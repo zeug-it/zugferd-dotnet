@@ -13,7 +13,7 @@
     <RepositoryUrl>https://github.com/zeug-it/zugferd-dotnet</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <PackageProjectUrl>https://github.com/zeug-it/zugferd-dotnet</PackageProjectUrl>
-    <Description>Official Factur-X 1.09.2 Schematron validation for original CII XML.</Description>
+    <Description>Official Factur-X 1.09.2 and 1.10.0 Schematron validation for original CII XML.</Description>
     <IncludeSymbols>True</IncludeSymbols>
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
@@ -29,5 +29,6 @@
     <None Include="README.md" Pack="true" PackagePath="/" />
     <None Include="../LICENSE.txt" Pack="true" PackagePath="/" />
     <EmbeddedResource Include="../documentation/zugferd252de/Schema/*/_XSLT*/*.xslt;../documentation/zugferd252de/Schema/*/_XSLT*/*_codedb.xml" LogicalName="Rules.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../documentation/zugferd26de/Schema/*/_XSLT*/*.xslt;../documentation/zugferd26de/Schema/*/_XSLT*/*_codedb.xml" LogicalName="Rules.1.10.0.%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>
