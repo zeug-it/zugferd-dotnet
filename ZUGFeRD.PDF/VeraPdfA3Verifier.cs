@@ -33,21 +33,53 @@ namespace ZUGFeRD.PDF
     /// <summary>Runs a configured veraPDF executable with the fixed PDF/A-3b profile (.NET 8 only).</summary>
     public sealed class VeraPdfA3Verifier : IPdfA3Verifier
     {
+        private static readonly string[] ValidationArguments = { "--format", "xml", "--flavour", "3b", "--maxfailuresdisplayed", "0", "--loglevel", "0" };
         private readonly string executablePath;
+        private readonly string[] launcherArguments;
         private readonly TimeSpan timeout;
 
         /// <summary>Configures an absolute executable path and a finite timeout (default 60 seconds).
-        /// The executable is trusted configuration; no shell or custom command arguments are accepted.</summary>
+        /// The executable is trusted configuration; no shell or custom command arguments are accepted.
+        /// On Windows use <see cref="ForCliJar"/>: the installer's <c>verapdf.bat</c> needs a shell and is not supported.</summary>
         public VeraPdfA3Verifier(string executablePath, TimeSpan? timeout = null)
+            : this(RequireFile(executablePath, nameof(executablePath), "An existing absolute veraPDF executable path is required."),
+                Array.Empty<string>(), timeout)
         {
-            if (executablePath == null) throw new ArgumentNullException(nameof(executablePath));
-            if (!Path.IsPathFullyQualified(executablePath) || !File.Exists(executablePath))
-                throw new ArgumentException("An existing absolute veraPDF executable path is required.", nameof(executablePath));
+        }
+
+        private VeraPdfA3Verifier(string executablePath, string[] launcherArguments, TimeSpan? timeout)
+        {
             this.executablePath = executablePath;
+            this.launcherArguments = launcherArguments;
             this.timeout = timeout ?? TimeSpan.FromSeconds(60);
             if (this.timeout <= TimeSpan.Zero || this.timeout > TimeSpan.FromMinutes(10))
                 throw new ArgumentOutOfRangeException(nameof(timeout), "Timeout must be positive and at most ten minutes.");
         }
+
+        /// <summary>Runs the veraPDF CLI jar directly with Java (<c>java -jar cli-{version}.jar</c> plus the same fixed
+        /// arguments), the same on Windows, Linux and macOS. Use this on Windows instead of <c>verapdf.bat</c>.
+        /// Both paths must be absolute existing files (<paramref name="javaPath"/> e.g. <c>C:\Program Files\...\bin\java.exe</c>,
+        /// <paramref name="cliJarPath"/> the installer's <c>bin/cli-{version}.jar</c>). They are trusted configuration and passed
+        /// as single process arguments without a shell; no further Java options are added.</summary>
+        public static VeraPdfA3Verifier ForCliJar(string javaPath, string cliJarPath, TimeSpan? timeout = null)
+        {
+            RequireFile(javaPath, nameof(javaPath), "An existing absolute Java executable path is required.");
+            RequireFile(cliJarPath, nameof(cliJarPath), "An existing absolute veraPDF CLI jar path is required.");
+            if (!string.Equals(Path.GetExtension(cliJarPath), ".jar", StringComparison.OrdinalIgnoreCase))
+                throw new ArgumentException("The veraPDF CLI path must name a .jar file.", nameof(cliJarPath));
+            return new VeraPdfA3Verifier(javaPath, new[] { "-jar", cliJarPath }, timeout);
+        }
+
+        private static string RequireFile(string path, string name, string message)
+        {
+            if (path == null) throw new ArgumentNullException(name);
+            if (!Path.IsPathFullyQualified(path) || !File.Exists(path)) throw new ArgumentException(message, name);
+            return path;
+        }
+
+        internal string FileName => executablePath;
+
+        internal string[] Arguments(string pdfPath) => launcherArguments.Concat(ValidationArguments).Append(pdfPath).ToArray();
 
         /// <inheritdoc/>
         public async Task<bool> IsPdfA3BAsync(Stream pdf, CancellationToken cancellationToken)
@@ -68,7 +100,7 @@ namespace ZUGFeRD.PDF
                     CreateNoWindow = true, WorkingDirectory = directory.FullName,
                     StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8
                 };
-                foreach (string argument in new[] { "--format", "xml", "--flavour", "3b", "--maxfailuresdisplayed", "0", "--loglevel", "0", path })
+                foreach (string argument in Arguments(path))
                     start.ArgumentList.Add(argument);
                 using (var process = new Process { StartInfo = start })
                 using (var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))

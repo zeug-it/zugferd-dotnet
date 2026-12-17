@@ -30,8 +30,21 @@ contract. The supplied .NET 8 `VeraPdfA3Verifier` was tested against veraPDF CLI
 1.30.0. It accepts a configured absolute executable path, invokes it directly
 without a shell or configurable arguments, fixes `--flavour 3b --format xml`,
 bounds reports, drains stdout/stderr concurrently and enforces a finite timeout.
-Use an executable launcher on Windows; `.bat`/`.cmd` shell wrappers are not
-supported. On older targets supply an independently implemented verifier.
+`.bat`/`.cmd` shell wrappers such as the installer's `verapdf.bat` are not
+supported, because Windows starts them through `cmd.exe`. Instead, run the CLI jar
+of the veraPDF installation with Java, the same on Windows, Linux and macOS:
+
+```csharp
+// java -jar <cli jar> with the same fixed arguments; both paths absolute, no shell.
+var verifier = VeraPdfA3Verifier.ForCliJar(
+    @"C:\path\to\jre\bin\java.exe",
+    @"C:\path\to\veraPDF\bin\cli-1.30.4.jar");
+```
+
+The jar (`bin/cli-{version}.jar`, `Main-Class: org.verapdf.apps.GreenfieldCliWrapper`)
+gives the same result as the `verapdf` script. The exit code and the XML report are
+both evaluated, as for the executable path. On older targets supply an
+independently implemented verifier.
 
 The adapter requires exactly one normal job, the `PDF/A-3b validation profile`,
 `isCompliant="true"`, and a consistent successful batch summary. Tool errors,
@@ -111,7 +124,10 @@ For independent integration tests, explicitly configure the tool:
 VERAPDF_EXECUTABLE=/absolute/path/to/verapdf dotnet test ZUGFeRD.PDF.Test
 ```
 
-Without that variable the real-tool tests report inconclusive. The integration
+For the Java launcher set `JAVA_EXECUTABLE=/absolute/path/to/java` and
+`VERAPDF_CLI_JAR=/absolute/path/to/cli-{version}.jar`.
+
+Without these variables the real-tool tests report inconclusive. The integration
 suite rejects `dummy.pdf`, accepts the bundled official
 `Beispiele/2. BASIC/B01_Einfach/B01_01_Einfach_fx.pdf`, and validates exports of all
 six supported profiles, including a preserved supporting attachment and bookmark.
