@@ -1,4 +1,4 @@
-name: Publish NuGet package
+name: Publish NuGet packages
 
 on:
   push:
@@ -54,12 +54,21 @@ jobs:
           fi
           echo "PACKAGE_VERSION=$version" >> "$GITHUB_ENV"
 
-      # Only the published library and its tests; the .slnx also holds demos the package does not need.
+      # Only the published libraries and their tests; the .slnx also holds demos the packages do not need.
+      # The two font tests need Arial, which the Linux runner lacks (issue #53); .NET CI runs them on Windows.
       - name: Test
-        run: dotnet test ZUGFeRD.Test/ZUGFeRD.Test.csproj -c Release -p:Version="$PACKAGE_VERSION"
+        run: |
+          dotnet test ZUGFeRD.Test/ZUGFeRD.Test.csproj -c Release -p:Version="$PACKAGE_VERSION"
+          dotnet test ZUGFeRD.PDF.Test/ZUGFeRD.PDF.Test.csproj -c Release -p:Version="$PACKAGE_VERSION" \
+            --filter "Name!=BasicSaveFileAndEmbedFonts&Name!=VeraPdfLikeFontEmbeddingTest"
+          dotnet test ZUGFeRD.Validation.Test/ZUGFeRD.Validation.Test.csproj -c Release -p:Version="$PACKAGE_VERSION"
 
+      # All packages share one version; PDF and Validation declare a dependency on this core version (>=).
       - name: Pack
-        run: dotnet pack ZUGFeRD/ZUGFeRD.csproj -c Release -p:Version="$PACKAGE_VERSION" -o out
+        run: |
+          for project in ZUGFeRD ZUGFeRD.PDF ZUGFeRD.Validation; do
+            dotnet pack "$project/$project.csproj" -c Release -p:Version="$PACKAGE_VERSION" -o out
+          done
 
       # Short-lived key (1 h) via Trusted Publishing; no stored API key. Requires a policy on nuget.org for this workflow file and environment.
       - name: NuGet login
@@ -68,8 +77,9 @@ jobs:
         with:
           user: ${{ secrets.NUGET_USER }}
 
-      # out/ is fresh and holds only this pack's package; push also uploads the matching .snupkg next to it.
-      - name: Push package
+      # out/ is fresh and holds only this run's packages; push also uploads each matching .snupkg next to it.
+      # --skip-duplicate lets a rerun finish a partial push (versions on nuget.org are immutable).
+      - name: Push packages
         env:
           NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
-        run: dotnet nuget push out/*.nupkg --source https://api.nuget.org/v3/index.json --api-key "$NUGET_API_KEY"
+        run: dotnet nuget push out/*.nupkg --source https://api.nuget.org/v3/index.json --api-key "$NUGET_API_KEY" --skip-duplicate
