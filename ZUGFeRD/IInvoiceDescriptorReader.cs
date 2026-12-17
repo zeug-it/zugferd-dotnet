@@ -33,6 +33,18 @@ namespace ZUGFeRD
 
 
         /// <summary>
+        /// Reads ram:ReasonCode of a CII charge: a UNTDID 7161 reason code, or with listID 5153 a tax type (then the reason code is null).
+        /// </summary>
+        protected static ChargeReasonCodes? _ReadChargeReasonCode(XmlNode node, XmlNamespaceManager nsmgr, out TaxTypes? reasonTaxTypeCode)
+        {
+            string code = XmlUtils.NodeAsString(node, "./ram:ReasonCode", nsmgr);
+            bool isTaxType = XmlUtils.NodeAsString(node, "./ram:ReasonCode/@listID", nsmgr).Trim() == TradeCharge.ReasonTaxTypeCodeListID;
+            reasonTaxTypeCode = isTaxType ? EnumExtensions.StringToNullableEnum<TaxTypes>(code) : null;
+            return isTaxType ? null : EnumExtensions.StringToNullableEnum<ChargeReasonCodes>(code);
+        }
+
+
+        /// <summary>
         /// Reads URIUniversalCommunication/URIID of a CII party (BT-34, BT-49); null if absent or without scheme.
         /// </summary>
         protected static ElectronicAddress _ReadElectronicAddress(XmlNode baseNode, string partyXPath, XmlNamespaceManager nsmgr)
@@ -132,15 +144,14 @@ namespace ZUGFeRD
                 decimal actualAmount = XmlUtils.NodeAsDecimal(node, "./ram:ActualAmount", nsmgr, 0).Value;
                 string reason = XmlUtils.NodeAsString(node, "./ram:Reason", nsmgr);
                 decimal? chargePercentage = XmlUtils.NodeAsDecimal(node, "./ram:CalculationPercent", nsmgr, null);
-                string reasonCode = XmlUtils.NodeAsString(node, "./ram:ReasonCode", nsmgr);
-
                 if (chargeIndicator.Value) // charge
                 {
-                    item.AddSpecifiedTradeCharge(currency, basisAmount, actualAmount, chargePercentage, reason, EnumExtensions.StringToNullableEnum<ChargeReasonCodes>(reasonCode));
+                    ChargeReasonCodes? reasonCode = _ReadChargeReasonCode(node, nsmgr, out TaxTypes? reasonTaxTypeCode);
+                    item.AddSpecifiedTradeCharge(currency, basisAmount, actualAmount, chargePercentage, reason, reasonCode, reasonTaxTypeCode);
                 }
                 else // allowance
                 {
-                    item.AddSpecifiedTradeAllowance(currency, basisAmount, actualAmount, chargePercentage, reason, EnumExtensions.StringToNullableEnum<AllowanceReasonCodes>(reasonCode));
+                    item.AddSpecifiedTradeAllowance(currency, basisAmount, actualAmount, chargePercentage, reason, EnumExtensions.StringToNullableEnum<AllowanceReasonCodes>(XmlUtils.NodeAsString(node, "./ram:ReasonCode", nsmgr)));
                 }
             }
         } // !_ReadSpecifiedLineAllowanceCharges()
