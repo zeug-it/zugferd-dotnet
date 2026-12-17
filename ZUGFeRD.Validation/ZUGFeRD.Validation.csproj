@@ -4,13 +4,21 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <PackageId>ZeugIT.ZUGFeRD.Validation</PackageId>
-    <Version>2.0.0-preview.1</Version>
+    <Version>2.0.0-preview.3</Version>
+    <PackageReleaseNotes>https://github.com/zeug-it/zugferd-dotnet/releases</PackageReleaseNotes>
     <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageTags>facturx zugferd schematron validation invoice electronic-invoicing</PackageTags>
     <Authors>zugferd-dotnet Contributors</Authors>
     <RepositoryUrl>https://github.com/zeug-it/zugferd-dotnet</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
     <PackageProjectUrl>https://github.com/zeug-it/zugferd-dotnet</PackageProjectUrl>
     <Description>Official Factur-X 1.09.2 Schematron validation for original CII XML.</Description>
+    <IncludeSymbols>True</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="SaxonCS-HE" Version="13.0.0" />
