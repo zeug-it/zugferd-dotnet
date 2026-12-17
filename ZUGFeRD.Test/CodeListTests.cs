@@ -17,6 +17,7 @@
  * under the License.
  */
 using System.Reflection;
+using System.Xml;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace ZUGFeRD.Test
@@ -145,6 +146,55 @@ namespace ZUGFeRD.Test
             List<AdditionalReferencedDocument> documents = loaded.TradeLineItems[0].AdditionalReferencedDocuments;
             Assert.AreEqual(AdditionalReferencedDocumentTypeCode.Invoice, documents.Single(d => d.ID == "R-4711").TypeCode);
             Assert.AreEqual(AdditionalReferencedDocumentTypeCode.CustomsInvoice, documents.Single(d => d.ID == "Z-0815").TypeCode);
+        }
+
+        /// <summary>
+        /// ApplicableProductCharacteristic/TypeCode (BT-X-11) and its @listID (BT-X-11-1, codedb list 9) are EXTENDED only.
+        /// </summary>
+        [TestMethod]
+        [DataRow(ZUGFeRDVersion.Version23)]
+        [DataRow(ZUGFeRDVersion.Version252)]
+        public void ProductCharacteristicTypeCode_CiiExtendedRoundTrip(ZUGFeRDVersion version)
+        {
+            InvoiceDescriptor desc = new InvoiceProvider().CreateInvoice();
+            TradeLineItem line = desc.TradeLineItems[0];
+            line.ApplicableProductCharacteristics.Add(new ApplicableProductCharacteristic() { TypeCode = "AAP", TypeCodeListID = ProductCharacteristicListIDs.UNTDID6313, Description = "Voltage", Value = "230 V" });
+            line.ApplicableProductCharacteristics.Add(new ApplicableProductCharacteristic() { TypeCode = "AAO", Description = "Humidity", Value = "40 %" });
+
+            using MemoryStream ms = new MemoryStream();
+            desc.Save(ms, version, Profile.Extended);
+            ms.Position = 0;
+            XmlDocument xml = new XmlDocument();
+            xml.Load(ms);
+            ms.Position = 0;
+            List<ApplicableProductCharacteristic> loaded = InvoiceDescriptor.Load(ms).TradeLineItems[0].ApplicableProductCharacteristics;
+
+            Assert.AreEqual("AAP", loaded[0].TypeCode);
+            Assert.AreEqual(ProductCharacteristicListIDs.UNTDID6313, loaded[0].TypeCodeListID);
+            Assert.AreEqual("AAO", loaded[1].TypeCode);
+            Assert.IsNull(loaded[1].TypeCodeListID);
+
+            XmlNamespaceManager ns = new XmlNamespaceManager(xml.NameTable);
+            ns.AddNamespace("ram", "urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100");
+            XmlNode typeCode = xml.SelectSingleNode("//ram:ApplicableProductCharacteristic/ram:TypeCode", ns)!;
+            Assert.AreEqual("6313", typeCode.Attributes!["listID"]!.Value);
+            // XSD sequence: TypeCode, Description, ValueMeasure, Value
+            Assert.AreEqual("Description", typeCode.NextSibling!.LocalName);
+        }
+
+        [TestMethod]
+        public void ProductCharacteristicTypeCode_NotWrittenBelowExtended()
+        {
+            InvoiceDescriptor desc = new InvoiceProvider().CreateInvoice();
+            desc.TradeLineItems[0].ApplicableProductCharacteristics.Add(new ApplicableProductCharacteristic() { TypeCode = "AAP", TypeCodeListID = ProductCharacteristicListIDs.UNTDID6313, Description = "Voltage", Value = "230 V" });
+
+            using MemoryStream ms = new MemoryStream();
+            desc.Save(ms, ZUGFeRDVersion.Version252, Profile.Comfort);
+            ms.Position = 0;
+            ApplicableProductCharacteristic loaded = InvoiceDescriptor.Load(ms).TradeLineItems[0].ApplicableProductCharacteristics.Single();
+            Assert.AreEqual("Voltage", loaded.Description);
+            Assert.AreEqual(string.Empty, loaded.TypeCode);
+            Assert.IsNull(loaded.TypeCodeListID);
         }
 
         [TestMethod]

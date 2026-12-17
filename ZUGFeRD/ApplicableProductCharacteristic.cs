@@ -24,6 +24,14 @@ namespace ZUGFeRD
     public class ApplicableProductCharacteristic
     {
         /// <summary>
+        /// Art der Produkteigenschaft (Code), BT-X-11, Extended
+        /// </summary>
+        public string TypeCode { get; set; }
+        /// <summary>
+        /// Codeliste der Art der Produkteigenschaft (@listID), BT-X-11-1, Extended
+        /// </summary>
+        public ProductCharacteristicListIDs? TypeCodeListID { get; set; }
+        /// <summary>
         /// Beschriebene Produkteigenschaft
         /// </summary>
         public string Description { get; set; }

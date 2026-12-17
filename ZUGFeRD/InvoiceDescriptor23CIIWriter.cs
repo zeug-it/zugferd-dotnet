@@ -227,7 +227,16 @@ namespace ZUGFeRD
                     foreach (var productCharacteristic in tradeLineItem.ApplicableProductCharacteristics)
                     {
                         _Writer.WriteStartElement("ram", "ApplicableProductCharacteristic", PROFILE_COMFORT_EXTENDED_XRECHNUNG);
-                        // TODO: TypeCode        // BT-X-11, Art der Produkteigenschaft (Code), Extended
+                        if (!String.IsNullOrWhiteSpace(productCharacteristic.TypeCode))
+                        {
+                            _Writer.WriteStartElement("ram", "TypeCode", Profile.Extended); // BT-X-11, Art der Produkteigenschaft (Code)
+                            if (productCharacteristic.TypeCodeListID.HasValue)
+                            {
+                                _Writer.WriteAttributeString("listID", productCharacteristic.TypeCodeListID.EnumToString()); // BT-X-11-1
+                            }
+                            _Writer.WriteValue(productCharacteristic.TypeCode);
+                            _Writer.WriteEndElement(); // !ram:TypeCode
+                        }
                         _Writer.WriteOptionalElementString("ram", "Description", productCharacteristic.Description);
                         // TODO: ValueMeasure    // BT-X-12, Wert der Produkteigenschaft (numerische Messgröße), mit unitCode, Extended
                         _Writer.WriteOptionalElementString("ram", "Value", productCharacteristic.Value); // BT-161
