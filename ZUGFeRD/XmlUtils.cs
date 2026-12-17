@@ -154,8 +154,9 @@ namespace ZUGFeRD
         ///
         ///  If the selected element carries no format attribute but has a udt/qdt DateTimeString or DateString child
         ///  (e.g. ram:FormattedIssueDateTime), that child is read, so its format attribute is honoured.
-        ///  CII formats 102 (yyyyMMdd), 610 (yyyyMM, first day of month) and 616 (yyyyWW, Monday of the ISO week) are
-        ///  supported; without a format, yyyyMMdd and xs:date / xs:dateTime (with optional fraction and time zone, which
+        ///  CII formats 102 (yyyyMMdd), 205 (yyyyMMddHHmm, optionally followed by a +HHMM/-HHMM offset that is not
+        ///  applied), 610 (yyyyMM, first day of month) and 616 (yyyyWW, Monday of the ISO week) are supported; a 205
+        ///  value in neither form goes through the fallback. Without a format, yyyyMMdd and xs:date / xs:dateTime (with optional fraction and time zone, which
         ///  is kept as written, not converted) are accepted.
         ///  An unparseable or impossible value returns null; this method does not throw for invalid content.
         /// </summary>
@@ -202,6 +203,13 @@ namespace ZUGFeRD
                     return _ParseExact(rawValue, "yyyyMM");
                 case "616":
                     return _ParseIsoWeek(rawValue);
+                case "205":
+                    DateTime? withTime = _ParseFormat205(rawValue);
+                    if (withTime.HasValue)
+                    {
+                        return withTime;
+                    }
+                    break; // anything else keeps the fallback below, so no value that was read before is lost
             }
 
             // if none of the codes above is present, use fallback approach
@@ -238,6 +246,28 @@ namespace ZUGFeRD
 
             return null;
         } // !_ParseExact()
+
+
+        /// <summary>
+        /// UNTDID 2379 code 205. The FeRD 2.6 package documents two forms: CCYYMMDDHHMMZHHMM (code list, technical
+        /// appendix) and CCYYMMDDHHMM (EXTENDED schematron rule BR-FXEXT-CII-DT-097a). Both are read; the offset is
+        /// validated but not applied, the clock time is kept as written (same as for xs:dateTime).
+        /// </summary>
+        private static DateTime? _ParseFormat205(string value)
+        {
+            if (value.Length == 12)
+            {
+                return _ParseExact(value, "yyyyMMddHHmm");
+            }
+
+            if (value.Length == 17 &&
+                DateTimeOffset.TryParseExact(value.Insert(15, ":"), "yyyyMMddHHmmzzz", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTimeOffset parsed))
+            {
+                return DateTime.SpecifyKind(parsed.DateTime, DateTimeKind.Unspecified);
+            }
+
+            return null;
+        } // !_ParseFormat205()
 
 
         private static DateTime? _ParseIsoWeek(string value)
