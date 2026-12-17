@@ -12,6 +12,7 @@ C# library for reading and writing ZUGFeRD, Factur-X and XRechnung invoice XML. 
 | ZUGFeRD 2.0 | Minimum, Basic WL, Basic, EN 16931, Extended | Same profile selections via `Version20`. The tested scenarios validate against the bundled 2.0 and 2.0.1 XSDs. |
 | ZUGFeRD 2.1/2.1.1, 2.2, 2.3 and Factur-X 1.0.x | Samples of the five shared profiles read via a common CII reader | `Version23` writes the shared CII form for Minimum, Basic WL, Basic, EN 16931 and Extended. `Version23` retains its historic schema output. |
 | ZUGFeRD 2.5.2 / Factur-X 1.09.2 | All 61 bundled CII XML examples read via the common reader. Shared guideline IDs do not identify the patch version. | Use `Version252` explicitly for CII output; Extended adds financial adjustments, manufacturers and debtor account name/BIC. UBL output is unsupported. For PDF output use the opt-in [verified PDF/A-3 preservation path](docs/pdfa-preservation.md) with an already conforming source. |
+| ZUGFeRD 2.6 / Factur-X 1.10 | Read via the common reader; the version is not detectable from the XML (unchanged guideline IDs), so `GetVersion()` reports `Version23`. | `Version26` writes the `Version252` CII form, including its Extended additions, and validates against the bundled 1.10.0 XSDs. It still writes `ApplicableHeaderTradeDelivery` (optional in 1.10, required by KoSIT 1.6.3). The new 1.10 Extended fields (gross and VAT-inclusive prices) are not written yet; FeRD advises against gross-price elements in Germany for now (BMF letter of 2026-10-15, Rz. 19, see [#194](https://github.com/zeug-it/zugferd-dotnet/issues/194)). UBL and PDF output are unsupported. |
 | XRechnung CII | Recognizes guideline IDs for 1.2, 2.0–2.3 and 3.0. The 3.0 extension can return `Profile.Unknown`. | `Version23` with `XRechnung1` emits the 1.2 ID. With `XRechnung`, it emits the 3.0 ID on current dates. |
 | UBL | Invoice and CreditNote input, with partial field coverage. The profile comes from `cbc:CustomizationID`: XRechnung IDs give `Profile.XRechnung`, the Peppol BIS ID gives `Profile.Comfort`, other IDs give `Profile.Unknown`. | Use `Version23`, `Profile.XRechnung` and `ZUGFeRDFormats.UBL`. |
 
@@ -62,6 +63,8 @@ invoice.Save("zugferd-1.xml", ZUGFeRDVersion.Version1, Profile.Comfort);
 invoice.Save("factur-x.xml", ZUGFeRDVersion.Version23, Profile.Comfort);
 // Explicitly opt in to the 2.5.2 CII schema:
 invoice.Save("factur-x-252.xml", ZUGFeRDVersion.Version252, Profile.Extended);
+// ZUGFeRD 2.6 / Factur-X 1.10 (valid from 2027-01-04):
+invoice.Save("factur-x-26.xml", ZUGFeRDVersion.Version26, Profile.Extended);
 
 var fromXml = InvoiceDescriptor.Load("factur-x.xml");
 Console.WriteLine($"{fromXml.InvoiceNo} | {fromXml.Profile} | {fromXml.GrandTotalAmount} {fromXml.Currency}");
@@ -123,5 +126,5 @@ The [bundled reference material](documentation/) is large and may move out of th
 | --- | --- |
 | ZUGFeRD 1.0, 2.0 and 2.0.1 | [1.0](documentation/zugferd10/), [2.0](documentation/zugferd20/), [2.0.1](documentation/zugferdi201/) |
 | ZUGFeRD 2.1, 2.1.1 and 2.2 | [2.1 DE](documentation/zugferd21de/), [2.1.1 DE](documentation/zugferd211de/), [2.1.1 EN](documentation/zugferd211en/), [2.2 / Factur-X 1.0.06](documentation/zugferd22de/) |
-| ZUGFeRD 2.3 series, 2.4 and 2.5.2 | [2.3 DE](documentation/zugferd23de/), [2.3 EN](documentation/zugferd23en/) (2.3/2.3.2 and Factur-X 1.0.07/1.07.2 material), [2.3.3 / 1.07.3](documentation/zugferd233de/), [2.4 / 1.08 DE](documentation/zugferd240de/), [2.4 / 1.08 EN](documentation/zugferd240en/), [2.5.2 / 1.09.2 DE](documentation/zugferd252de/) |
+| ZUGFeRD 2.3 series, 2.4, 2.5.2 and 2.6 | [2.3 DE](documentation/zugferd23de/), [2.3 EN](documentation/zugferd23en/) (2.3/2.3.2 and Factur-X 1.0.07/1.07.2 material), [2.3.3 / 1.07.3](documentation/zugferd233de/), [2.4 / 1.08 DE](documentation/zugferd240de/), [2.4 / 1.08 EN](documentation/zugferd240en/), [2.5.2 / 1.09.2 DE](documentation/zugferd252de/), [2.6 / 1.10 DE](documentation/zugferd26de/) |
 | XRechnung | [1.2, 2.0.0, 2.1.1, 2.2.0, 2.3.1 and 3.0.1](documentation/xRechnung/) |
