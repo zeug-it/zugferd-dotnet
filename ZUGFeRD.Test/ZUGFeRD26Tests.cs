@@ -149,6 +149,43 @@ namespace ZUGFeRD.Test
         }
 
         [TestMethod]
+        [DataRow(ZUGFeRDVersion.Version252, "zugferd252de", "4_Factur-X_1.09.2_EXTENDED/Factur-X_1.09.2_EXTENDED.xsd")]
+        [DataRow(ZUGFeRDVersion.Version26, "zugferd26de", "4_Factur-X_1.10.0_EXTENDED/Factur-X_1.10.0_EXTENDED.xsd")]
+        public void LanguageRoundTripsInExtended(ZUGFeRDVersion version, string package, string schema)
+        {
+            InvoiceDescriptor invoice = new InvoiceProvider().CreateInvoice();
+            invoice.Language = "de";
+            using MemoryStream stream = new MemoryStream();
+            invoice.Save(stream, version, Profile.Extended);
+            stream.Position = 0;
+            XmlDocument document = new XmlDocument();
+            document.Load(stream);
+            XmlNamespaceManager ns = new XmlNamespaceManager(document.NameTable);
+            ns.AddNamespace("ram", Ram);
+            ns.AddNamespace("rsm", "urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100");
+            XmlNode language = document.SelectSingleNode("/rsm:CrossIndustryInvoice/rsm:ExchangedDocument/ram:LanguageID", ns);
+            Assert.AreEqual("de", language?.InnerText);
+            Assert.AreEqual("IssueDateTime", language.PreviousSibling!.LocalName);
+            List<string> errors = _ValidateAgainstSchema(document, Path.Combine("..", "..", "..", "..", "documentation", package, "Schema", schema));
+            Assert.IsEmpty(errors, string.Join(Environment.NewLine, errors));
+            stream.Position = 0;
+            Assert.AreEqual("de", InvoiceDescriptor.Load(stream).Language);
+        }
+
+        [TestMethod]
+        [DataRow(Profile.Minimum)]
+        [DataRow(Profile.BasicWL)]
+        [DataRow(Profile.Basic)]
+        [DataRow(Profile.Comfort)]
+        [DataRow(Profile.XRechnung)]
+        public void LanguageIsOnlyWrittenInExtended(Profile profile)
+        {
+            InvoiceDescriptor invoice = new InvoiceProvider().CreateInvoice();
+            invoice.Language = "de";
+            Assert.HasCount(0, _Save(invoice, profile).GetElementsByTagName("LanguageID", Ram));
+        }
+
+        [TestMethod]
         public void NegativeUnitPriceInExtendedIsNotBlocked()
         {
             // Records today's behaviour: neither the writer nor InvoiceValidator rejects a negative net unit price (1.10 EXTENDED permits it).

@@ -137,7 +137,7 @@ namespace ZUGFeRD
             }
 
             // TODO: CopyIndicator                // BT-X-3, Kopiekennzeichen, Extended
-            // TODO: LanguageID                  // BT-X-4, Sprachkennzeichen, Extended
+            _Writer.WriteOptionalElementString("ram", "LanguageID", this._Descriptor.Language, Profile.Extended); // BT-X-4, Sprachkennzeichen
 
             _writeNotes(_Writer, this._Descriptor.Notes, ALL_PROFILES ^ Profile.Minimum); // BG-1, BT-X-5, BT-22, BT-21
 

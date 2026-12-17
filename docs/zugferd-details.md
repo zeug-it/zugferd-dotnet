@@ -110,6 +110,14 @@ tradeLineItem3.SetLineStatus(LineStatusCodes.DocumentationClaim, LineStatusReaso
 
 ```
 
+# Document language
+
+`InvoiceDescriptor.Language` holds the language of the document (BT-X-4, `rsm:ExchangedDocument/ram:LanguageID`), as a plain language code such as `"de"`. It is read from ZUGFeRD 2.x / Factur-X CII files and written only in profile EXTENDED (after `IssueDateTime`, as the schema requires); other profiles, ZUGFeRD 1.0/2.0 and UBL ignore it. The value is not checked against a code list.
+
+```csharp
+desc.Language = "de";
+```
+
 # Configuration
 In order to make the xml more readable for humans, you can optionally add comments to the xml file (currently available only in German).
 If you like to enable these comments, you can use the options builder and pass the resulting options to the Save() command:
