@@ -18,6 +18,7 @@
  */
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -36,6 +37,8 @@ namespace ZUGFeRD.PDF
         private const int SymbolicFlag = 4;
         private const int MaxNameLength = 127; // limit of PDF 1.7 for names
         private const int MaxReasonLength = 300;
+        private const int MaxScannedContentSize = 20 * 1024 * 1024; // decoded, all streams together
+        private static readonly TimeSpan _maxScanTime = TimeSpan.FromSeconds(2);
 
         // Fonts with the same metrics, so replacing one by another keeps the layout.
         private static readonly string[][] _metricCompatibleFamilies =
@@ -54,12 +57,15 @@ namespace ZUGFeRD.PDF
         /// </summary>
         /// <param name="document"></param>
         /// <param name="getInstalledFonts">Called only when a font is missing, because the first call scans the font directories</param>
-        /// <remarks>shortcut: fonts listed in the resources but never used for text count as missing; parse the content streams if that matters.</remarks>
+        /// <remarks>
+        /// Fonts that no content stream selects are not reported: PDF/A requires only fonts used for rendering to be embedded (ISO 19005-3, 6.2.11.4.1).
+        /// </remarks>
         internal static IReadOnlyList<string> EmbedMissingFonts(PdfDocument document, Func<IEnumerable<InstalledFont>> getInstalledFonts)
         {
             var failures = new SortedSet<string>(StringComparer.Ordinal);
             var embeddedFonts = new Dictionary<string, PdfDictionary>(StringComparer.Ordinal);
             var embeddedFiles = new Dictionary<string, PdfReference>(StringComparer.Ordinal);
+            var unusedFonts = new Lazy<HashSet<PdfDictionary>>(() => FindUnusedFonts(document, _maxScanTime));
 
             foreach (PdfDictionary font in _FindFonts(document).ToList())
             {
@@ -77,7 +83,10 @@ namespace ZUGFeRD.PDF
                 }
                 catch (Exception ex)
                 {
-                    failures.Add($"'{_ToLogText(baseFont, MaxNameLength)}' ({_ToLogText(subtype.TrimStart('/'), MaxNameLength)}): {_ToLogText(ex.Message, MaxReasonLength)}");
+                    if (!unusedFonts.Value.Contains(font))
+                    {
+                        failures.Add($"'{_ToLogText(baseFont, MaxNameLength)}' ({_ToLogText(subtype.TrimStart('/'), MaxNameLength)}): {_ToLogText(ex.Message, MaxReasonLength)}");
+                    }
                 }
             }
 
@@ -242,12 +251,7 @@ namespace ZUGFeRD.PDF
 
         private static bool _IsWinAnsiEncoded(PdfDictionary font)
         {
-            PdfItem encoding = font.Elements["/Encoding"];
-            if (encoding is PdfReference reference)
-            {
-                encoding = reference.Value;
-            }
-
+            PdfItem encoding = _Resolve(font.Elements["/Encoding"]);
             if (encoding is PdfDictionary dictionary)
             {
                 return dictionary.Elements.GetName("/BaseEncoding") == "/WinAnsiEncoding" && !dictionary.Elements.ContainsKey("/Differences");
@@ -255,6 +259,113 @@ namespace ZUGFeRD.PDF
 
             return (encoding as PdfName)?.Value == "/WinAnsiEncoding";
         } // !_IsWinAnsiEncoded()
+
+
+        /// <summary>
+        /// Finds the fonts that no content stream can select, neither by resource name nor by graphics state.
+        /// If a stream cannot be read or the scan reaches its size or time limit, any font may be used and the result is empty.
+        /// </summary>
+        /// <remarks>shortcut: resource names are compared across the whole document and invisible text counts as use, so some unused fonts are missed; parse each content stream with its own resources if that matters.</remarks>
+        internal static HashSet<PdfDictionary> FindUnusedFonts(PdfDocument document, TimeSpan maxScanTime)
+        {
+            var elapsed = Stopwatch.StartNew();
+            Action checkTime = () =>
+            {
+                if (elapsed.Elapsed > maxScanTime)
+                {
+                    throw new TimeoutException("The scan for used fonts takes too long.");
+                }
+            };
+
+            try
+            {
+                var unusedFonts = new HashSet<PdfDictionary>(_FindFonts(document));
+                unusedFonts.ExceptWith(_FindUsedFonts(document, checkTime));
+                return unusedFonts;
+            }
+            catch (Exception)
+            {
+                return new HashSet<PdfDictionary>();
+            }
+        } // !FindUnusedFonts()
+
+
+        private static HashSet<PdfDictionary> _FindUsedFonts(PdfDocument document, Action checkTime)
+        {
+            var usedFonts = new HashSet<PdfItem>();
+            var namedFonts = new List<KeyValuePair<string, PdfItem>>();
+            var visited = new HashSet<PdfItem>(); // the PDF may share one object many times
+            foreach (PdfDictionary dictionary in _FindDictionaries(document))
+            {
+                checkTime();
+                PdfItem fonts = _Resolve(dictionary.Elements["/Font"]);
+                if (fonts == null || !visited.Add(fonts))
+                {
+                    continue;
+                }
+
+                if (fonts is PdfArray graphicsStateFont) // [font size]
+                {
+                    usedFonts.UnionWith(graphicsStateFont.Elements.Select(_Resolve));
+                }
+                else if (fonts is PdfDictionary fontResources)
+                {
+                    namedFonts.AddRange(fontResources.Elements.Select(font => new KeyValuePair<string, PdfItem>(font.Key, _Resolve(font.Value))));
+                }
+            }
+
+            HashSet<string> usedNames = _FindUsedNames(document, new HashSet<string>(namedFonts.Select(font => font.Key), StringComparer.Ordinal), checkTime);
+            // names with escapes or non-ASCII characters may be decoded differently here and in the content
+            usedFonts.UnionWith(namedFonts.Where(font => usedNames.Contains(font.Key) || font.Key.Any(c => c > 126 || c == '#')).Select(font => font.Value));
+
+            var result = new HashSet<PdfDictionary>(usedFonts.OfType<PdfDictionary>());
+            foreach (PdfDictionary font in result.ToList())
+            {
+                checkTime();
+                if (_Resolve(font.Elements["/DescendantFonts"]) is PdfArray descendants && visited.Add(descendants))
+                {
+                    result.UnionWith(descendants.Elements.Select(_Resolve).OfType<PdfDictionary>());
+                }
+            }
+            return result;
+        } // !_FindUsedFonts()
+
+
+        /// <summary>
+        /// Returns those of the given names that occur in a stream of the document.
+        /// </summary>
+        private static HashSet<string> _FindUsedNames(PdfDocument document, HashSet<string> names, Action checkTime)
+        {
+            var usedNames = new HashSet<string>(StringComparer.Ordinal);
+            int maxLength = names.Select(name => name.Length).DefaultIfEmpty().Max();
+            int remaining = MaxScannedContentSize;
+            foreach (PdfDictionary dictionary in _FindDictionaries(document).Where(item => item.Stream != null && item.Elements.GetName("/Subtype") != "/Image"))
+            {
+                byte[] content = InvoiceDescriptorPdfLoader.DecodeBounded(dictionary, remaining);
+                remaining -= content.Length;
+                for (int i = 0; i < content.Length; i++)
+                {
+                    if (content[i] != '/')
+                    {
+                        continue;
+                    }
+
+                    checkTime();
+                    string name = "/" + PdfInputGuard.ReadName(content, i + 1, maxLength);
+                    if (names.Contains(name))
+                    {
+                        usedNames.Add(name);
+                    }
+                }
+            }
+            return usedNames;
+        } // !_FindUsedNames()
+
+
+        private static PdfItem _Resolve(PdfItem item)
+        {
+            return item is PdfReference reference ? reference.Value : item;
+        } // !_Resolve()
 
 
         /// <summary>

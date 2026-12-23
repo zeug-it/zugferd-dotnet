@@ -93,6 +93,86 @@ public class FontEmbedderTests
 
 
     [TestMethod]
+    [DataRow("Type0", "ArialMT")]
+    [DataRow("TrueType", "NoSuchFont-Bold")]
+    public async Task IgnoresAnUnusedFontThatCannotBeEmbedded(string subtype, string baseFont)
+    {
+        byte[] output = await _SaveAsync(_CreatePdf(subtype, baseFont, hasDescriptor: true, content: "0 0 10 10 re f"));
+
+        StringAssert.Contains(Encoding.Latin1.GetString(output), "<pdfaid:part>3</pdfaid:part>");
+        await _AssertPdfA3Async(output);
+    }
+
+
+    [TestMethod]
+    [DataRow("BT /F#30 12 Tf (Rechnung) Tj ET", null)] // escaped name
+    [DataRow("0 0 10 10 re f", "/RunLengthDecode")] // unreadable, so the font may be used
+    public void ReportsAFontThatMayBeUsed(string content, string? filter)
+    {
+        using var document = PdfReader.Open(_CreatePdf("TrueType", "NoSuchFont", hasDescriptor: true, content: content, filter: filter), PdfDocumentOpenMode.Modify);
+
+        Assert.HasCount(1, FontEmbedder.EmbedMissingFonts(document, () => Array.Empty<InstalledFont>()));
+    }
+
+
+    [TestMethod]
+    public void TheScanForUsedFontsIsLimited()
+    {
+        PdfDocument Open(string content) => PdfReader.Open(_CreatePdf("TrueType", "NoSuchFont", hasDescriptor: true, content: content), PdfDocumentOpenMode.Modify);
+        using var manyNames = Open(string.Concat(Enumerable.Range(0, 100_000).Select(i => $"/N{i} gs\n")));
+        using var tooLarge = Open(new string(' ', 20 * 1024 * 1024 + 1));
+
+        Assert.HasCount(1, FontEmbedder.FindUnusedFonts(manyNames, TimeSpan.FromMinutes(1)));
+        // beyond a limit no font counts as unused
+        Assert.IsEmpty(FontEmbedder.FindUnusedFonts(manyNames, TimeSpan.Zero));
+        Assert.IsEmpty(FontEmbedder.FindUnusedFonts(tooLarge, TimeSpan.FromMinutes(1)));
+        Assert.HasCount(1, FontEmbedder.EmbedMissingFonts(tooLarge, () => Array.Empty<InstalledFont>()));
+    }
+
+
+    [TestMethod]
+    public void FontsSharingOneDescendantArrayAreScannedOnce()
+    {
+        const int count = 20_000;
+        using var document = PdfReader.Open(_CreatePdf("TrueType", "NoSuchFont", hasDescriptor: true, content: "0 0 10 10 re f"), PdfDocumentOpenMode.Modify);
+        PdfReference AddFont()
+        {
+            var font = new PdfDictionary(document);
+            font.Elements.SetName("/Type", "/Font");
+            document.Internals.AddObject(font);
+            return font.Reference!;
+        }
+        var descendants = new PdfArray(document, Enumerable.Range(0, count).Select(_ => (PdfItem)AddFont()).ToArray());
+        document.Internals.AddObject(descendants);
+        var fonts = Enumerable.Range(0, count).Select(_ => AddFont()).ToArray();
+        foreach (PdfReference font in fonts)
+        {
+            ((PdfDictionary)font.Value).Elements["/DescendantFonts"] = descendants.Reference!;
+        }
+        var state = new PdfDictionary(document);
+        state.Elements["/Font"] = new PdfArray(document, fonts);
+        document.Internals.AddObject(state);
+
+        // only the font of the page is unused; 400 million steps would exceed the time limit and return no font
+        Assert.HasCount(1, FontEmbedder.FindUnusedFonts(document, TimeSpan.FromSeconds(2)));
+    }
+
+
+    [TestMethod]
+    public void ReportsAFontSelectedByTheGraphicsState()
+    {
+        using var document = PdfReader.Open(_CreatePdf("TrueType", "NoSuchFont", hasDescriptor: true, content: "/G0 gs BT (Rechnung) Tj ET"), PdfDocumentOpenMode.Modify);
+        var state = new PdfDictionary(document);
+        state.Elements["/Font"] = new PdfArray(document, _GetFont(document.Pages[0].Resources).Reference!, new PdfInteger(12));
+        var states = new PdfDictionary(document);
+        states.Elements["/G0"] = state;
+        document.Pages[0].Resources.Elements["/ExtGState"] = states;
+
+        Assert.HasCount(1, FontEmbedder.EmbedMissingFonts(document, () => Array.Empty<InstalledFont>()));
+    }
+
+
+    [TestMethod]
     public void OtherEncodingsAndFontsThatForbidSubsettingGetTheWholeFile()
     {
         InstalledFont arial = _FindArial();
@@ -235,7 +315,7 @@ public class FontEmbedderTests
     /// <summary>
     /// One page with the text "Rechnung" in a font that is not embedded.
     /// </summary>
-    private static MemoryStream _CreatePdf(string subtype, string baseFont, bool hasDescriptor, bool insideForm = false, string encoding = "WinAnsiEncoding")
+    private static MemoryStream _CreatePdf(string subtype, string baseFont, bool hasDescriptor, bool insideForm = false, string encoding = "WinAnsiEncoding", string content = "BT /F0 12 Tf 50 700 Td (Rechnung) Tj ET", string? filter = null)
     {
         using var document = new PdfDocument();
         PdfPage page = document.AddPage();
@@ -274,7 +354,7 @@ public class FontEmbedderTests
 
         var fonts = new PdfDictionary(document);
         fonts.Elements["/F0"] = font.Reference!;
-        byte[] text = Encoding.ASCII.GetBytes("BT /F0 12 Tf 50 700 Td (Rechnung) Tj ET");
+        byte[] text = Encoding.ASCII.GetBytes(content);
         if (insideForm)
         {
             PdfDictionary form = Add(new PdfDictionary(document));
@@ -294,7 +374,12 @@ public class FontEmbedderTests
         {
             page.Resources.Elements["/Font"] = fonts;
         }
-        page.Contents.AppendContent().CreateStream(text);
+        PdfDictionary pageContent = page.Contents.AppendContent();
+        pageContent.CreateStream(text);
+        if (filter != null)
+        {
+            pageContent.Elements.SetName("/Filter", filter);
+        }
 
         var stream = new MemoryStream();
         document.Save(stream, false);
