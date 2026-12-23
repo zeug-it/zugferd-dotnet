@@ -73,7 +73,7 @@ namespace ZUGFeRD.PDF
                 return null;
             }
 
-            byte[] bytes = _DecodeBounded(file, InvoicePdfProcessor.MaxEmbeddedXmlSize);
+            byte[] bytes = DecodeBounded(file, InvoicePdfProcessor.MaxEmbeddedXmlSize);
 
             // UTF-8 BOM sauber entfernen
             if (bytes.Length >= 3 &&
@@ -92,11 +92,11 @@ namespace ZUGFeRD.PDF
 
 
         /// <summary>
-        /// Returns the decoded content of the embedded file stream, but never more than maxSize bytes.
+        /// Returns the decoded content of a stream, but never more than maxSize bytes.
         /// Only unfiltered and plain /FlateDecode streams are accepted, because only these can be decoded
         /// incrementally here; PDFsharp's own filters always decode the whole stream into memory first.
         /// </summary>
-        private static byte[] _DecodeBounded(PdfDictionary file, int maxSize)
+        internal static byte[] DecodeBounded(PdfDictionary file, int maxSize)
         {
             byte[] raw = file.Stream.Value;
             PdfItem filter = file.Elements["/Filter"];
@@ -132,7 +132,7 @@ namespace ZUGFeRD.PDF
                 }
                 return result.ToArray();
             }
-        } // !_DecodeBounded()
+        } // !DecodeBounded()
 
 
         private static PdfDictionary _GetEmbeddedXmlFile(PdfDocument document, string xmlFileName = null)

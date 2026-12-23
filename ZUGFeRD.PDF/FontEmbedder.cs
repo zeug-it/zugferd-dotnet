@@ -262,6 +262,12 @@ namespace ZUGFeRD.PDF
         /// </summary>
         private static IEnumerable<PdfDictionary> _FindFonts(PdfDocument document)
         {
+            return _FindDictionaries(document).Where(dictionary => dictionary.Elements.GetName("/Type") == "/Font");
+        } // !_FindFonts()
+
+
+        private static IEnumerable<PdfDictionary> _FindDictionaries(PdfDocument document)
+        {
             // direct objects are only reachable through the indirect object that contains them
             var items = new Stack<PdfItem>(document.Internals.GetAllObjects());
             while (items.Count > 0)
@@ -276,10 +282,7 @@ namespace ZUGFeRD.PDF
                 }
                 else if (item is PdfDictionary dictionary)
                 {
-                    if (dictionary.Elements.GetName("/Type") == "/Font")
-                    {
-                        yield return dictionary;
-                    }
+                    yield return dictionary;
 
                     foreach (PdfItem element in dictionary.Elements.Values.Where(element => !(element is PdfReference)))
                     {
@@ -287,7 +290,7 @@ namespace ZUGFeRD.PDF
                     }
                 }
             }
-        } // !_FindFonts()
+        } // !_FindDictionaries()
 
 
         private static InstalledFont _FindInstalledFont(IEnumerable<InstalledFont> installedFonts, string baseFont)
