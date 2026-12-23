@@ -473,7 +473,7 @@ namespace ZUGFeRD
                 }
 
                 // handelt es sich um einen Kommentar?
-                if ((tradeLineItem.AssociatedDocument?.Notes.Count > 0) && (tradeLineItem.BilledQuantity == 0) && (String.IsNullOrWhiteSpace(tradeLineItem.Description)))
+                if (_IsCommentItem(tradeLineItem))
                 {
                     _Writer.WriteEndElement(); // !ram:IncludedSupplyChainTradeLineItemComment
                     continue;

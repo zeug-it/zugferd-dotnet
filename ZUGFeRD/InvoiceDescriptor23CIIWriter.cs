@@ -192,7 +192,7 @@ namespace ZUGFeRD
 
                 // handelt es sich um einen Kommentar?
                 bool isCommentItem = false;
-                if ((tradeLineItem.AssociatedDocument?.Notes.Count > 0) && (tradeLineItem.BilledQuantity == 0) && (String.IsNullOrWhiteSpace(tradeLineItem.Description)))
+                if (_IsCommentItem(tradeLineItem))
                 {
                     isCommentItem = true;
                 }
@@ -1424,25 +1424,19 @@ namespace ZUGFeRD
         /// </summary>
         private void _validateMandatoryData()
         {
-            if (!this._Descriptor.GrandTotalAmount.HasValue)
-            {
-                throw new MissingDataException("Invoice total amount with VAT (BT-112) is required.");
-            }
+            _RequireGrandTotalAmount(this._Descriptor);
 
             if (this._Descriptor.Profile.In(Profile.Basic, Profile.Comfort, Profile.Extended, Profile.XRechnung1, Profile.XRechnung))
             {
                 foreach (TradeLineItem tradeLineItem in this._Descriptor.GetTradeLineItems())
                 {
-                    if (!tradeLineItem.TaxType.HasValue || !tradeLineItem.TaxCategoryCode.HasValue)
-                    {
-                        throw new MissingDataException($"Invoiced item VAT category code (BT-151) and tax type code are required (line {tradeLineItem.AssociatedDocument?.LineID}).");
-                    }
+                    _RequireLineTax(tradeLineItem);
                 }
             }
 
-            if ((this._Descriptor.Profile != Profile.Minimum) && this._Descriptor.GetDebitorFinancialAccounts().Any(account => String.IsNullOrWhiteSpace(account.IBAN)))
+            if (this._Descriptor.Profile != Profile.Minimum)
             {
-                throw new MissingDataException("Debited account identifier (BT-91) is required for a debtor financial account.");
+                _RequireDebitedAccountIdentifier(this._Descriptor.GetDebitorFinancialAccounts());
             }
         } // !_validateMandatoryData()
 

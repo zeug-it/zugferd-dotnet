@@ -94,6 +94,51 @@ namespace ZUGFeRD
         } // !_ValidateProfile()
 
 
+        /// <summary>
+        /// Throws when the invoice total amount with VAT (BT-112) is missing.
+        /// </summary>
+        protected static void _RequireGrandTotalAmount(InvoiceDescriptor descriptor)
+        {
+            if (!descriptor.GrandTotalAmount.HasValue)
+            {
+                throw new MissingDataException("Invoice total amount with VAT (BT-112) is required.");
+            }
+        } // !_RequireGrandTotalAmount()
+
+
+        /// <summary>
+        /// Throws when the VAT category code (BT-151) or the tax type code of the line is missing.
+        /// </summary>
+        protected static void _RequireLineTax(TradeLineItem tradeLineItem)
+        {
+            if (!tradeLineItem.TaxType.HasValue || !tradeLineItem.TaxCategoryCode.HasValue)
+            {
+                throw new MissingDataException($"Invoiced item VAT category code (BT-151) and tax type code are required (line {tradeLineItem.AssociatedDocument?.LineID}).");
+            }
+        } // !_RequireLineTax()
+
+
+        /// <summary>
+        /// Throws when one of the given debtor accounts has no IBAN (BT-91).
+        /// </summary>
+        protected static void _RequireDebitedAccountIdentifier(IEnumerable<BankAccount> debitorAccounts)
+        {
+            if (debitorAccounts.Any(account => String.IsNullOrWhiteSpace(account.IBAN)))
+            {
+                throw new MissingDataException("Debited account identifier (BT-91) is required for a debtor financial account.");
+            }
+        } // !_RequireDebitedAccountIdentifier()
+
+
+        /// <summary>
+        /// A line that only carries a note (see <see cref="InvoiceDescriptor.AddTradeLineCommentItem(string, string, string)"/>).
+        /// </summary>
+        protected static bool _IsCommentItem(TradeLineItem tradeLineItem)
+        {
+            return (tradeLineItem.AssociatedDocument?.Notes.Count > 0) && (tradeLineItem.BilledQuantity == 0) && String.IsNullOrWhiteSpace(tradeLineItem.Description);
+        } // !_IsCommentItem()
+
+
         protected void _WriteHeaderComments(ProfileAwareXmlTextWriter writer, InvoiceFormatOptions options)
         {
             if (options == null || writer == null)

@@ -162,7 +162,7 @@ namespace ZUGFeRD
 
                 // handelt es sich um einen Kommentar?
                 // The 2.0 XSD requires product, agreement and settlement for every line, so comment lines are written as zero lines.
-                bool isCommentItem = (tradeLineItem.AssociatedDocument?.Notes.Count > 0) && (tradeLineItem.BilledQuantity == 0) && (String.IsNullOrWhiteSpace(tradeLineItem.Description));
+                bool isCommentItem = _IsCommentItem(tradeLineItem);
 
                 _Writer.WriteStartElement("ram", "SpecifiedTradeProduct");
                 if ((tradeLineItem.GlobalID != null) && !String.IsNullOrWhiteSpace(tradeLineItem.GlobalID.GetSchemeID()) && !String.IsNullOrWhiteSpace(tradeLineItem.GlobalID.ID))
