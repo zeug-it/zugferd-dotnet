@@ -252,7 +252,7 @@ InvoiceDescriptor desc = InvoicePdfProcessor.LoadFromPdf("invoice.pdf");
 
 Loading checks untrusted input before PDFsharp parses it: PDFs larger than `InvoicePdfProcessor.MaxPdfSize` (100 MiB) or with FlateDecode streams that decode to more than `InvoicePdfProcessor.MaxDecodedPdfSize` (100 MiB in total) throw an `InvalidDataException`; encrypted PDFs and PDFs with LZWDecode, ASCIIHexDecode or ASCII85Decode filters throw a `NotSupportedException`, because those streams cannot be checked (PDF/A-3 forbids encryption and LZWDecode; the ASCII filters are allowed there but rare). Both limits can be changed. Peak memory while loading can still be a few times the decoded size, so run PDFs from untrusted sources in a memory-limited process.
 
-Converting a PDF file to a ZUGFeRD PDF/A is almost as simple:
+Converting a PDF file to a ZUGFeRD PDF/A-3b is almost as simple. A document title and description for the PDF metadata can be passed as additional last arguments; both default to "Invoice". The accessible level 3a is not claimed, because the source pages are not tagged.
 
 ```csharp
 InvoiceDescriptor descriptor = InvoiceDescriptor.CreateInvoice("471102", new DateTime(2018, 03, 05), CurrencyCodes.EUR);
@@ -263,6 +263,4 @@ await InvoicePdfProcessor.SaveToPdfAsync("zugferd-invoice.pdf", ZUGFeRDVersion.V
 // alternatively, you can invoke the function in synchronous manner:
 InvoicePdfProcessor.SaveToPdf("zugferd-invoice.pdf", ZUGFeRDVersion.Version23, Profile.Comfort, ZUGFeRDFormats.CII, "input-invoice.pdf", descriptor);
 ```
-
-`SaveToPdf` and `SaveToPdfAsync` also accept a document title and description for the PDF metadata as last arguments; both default to "Invoice". The metadata declares PDF/A-3b. The accessible level 3a is not claimed, because the source pages are not tagged.
 
