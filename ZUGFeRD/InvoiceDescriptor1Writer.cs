@@ -102,7 +102,7 @@ namespace ZUGFeRD
 
             _Writer.WriteStartElement("rsm", "HeaderExchangedDocument");
             _Writer.WriteElementString("ram", "ID", this._Descriptor.InvoiceNo);
-            _Writer.WriteElementString("ram", "Name", this._Descriptor.Name);
+            _Writer.WriteElementString("ram", "Name", _GetDocumentName());
             _Writer.WriteElementString("ram", "TypeCode", String.Format("{0}", EnumExtensions.EnumToString<InvoiceType>(this._Descriptor.Type))); //Code für den Rechnungstyp
 
             if (this._Descriptor.InvoiceDate.HasValue)
@@ -737,9 +737,9 @@ namespace ZUGFeRD
             _RequireInvoiceNo(this._Descriptor);
             _RequireGrandTotalAmount(this._Descriptor);
 
-            if (String.IsNullOrWhiteSpace(this._Descriptor.Name))
+            if (String.IsNullOrWhiteSpace(_GetDocumentName()))
             {
-                throw new MissingDataException("Document name (ram:Name, e.g. RECHNUNG) is required in ZUGFeRD 1.0.");
+                throw new MissingDataException($"Document name (ram:Name) is required in ZUGFeRD 1.0 and cannot be derived from invoice type {this._Descriptor.Type.EnumToString()}.");
             }
 
             if (this._Descriptor.Profile == Profile.Extended) // only Extended writes the payee
@@ -1036,17 +1036,70 @@ namespace ZUGFeRD
         } // !_writeOptionalContact()
 
 
-        private string _translateInvoiceType(InvoiceType type)
+        /// <summary>
+        /// Document name to write: <see cref="InvoiceDescriptor.Name"/>, otherwise derived from the invoice type (BT-3).
+        /// </summary>
+        private string _GetDocumentName()
+        {
+            return String.IsNullOrWhiteSpace(this._Descriptor.Name) ? _translateInvoiceType(this._Descriptor.Type) : this._Descriptor.Name;
+        } // !_GetDocumentName()
+
+
+        /// <summary>
+        /// German document name of an invoice type. Types without a name of their own get the name of their kind (invoice,
+        /// credit note, debit note, corrected invoice). Types that are none of these, e.g. a payment valuation, return null.
+        /// </summary>
+        private static string _translateInvoiceType(InvoiceType? type)
         {
             switch (type)
             {
-                case InvoiceType.Invoice: return "RECHNUNG";
-                case InvoiceType.Correction: return "KORREKTURRECHNUNG";
-                case InvoiceType.CreditNote: return "GUTSCHRIFT";
+                case InvoiceType.Invoice:
+                case InvoiceType.MeteredServicesInvoice:
+                case InvoiceType.PriceVariationInvoice:
+                case InvoiceType.CommercialInvoiceWithPackingList:
+                case InvoiceType.ConsolidatedInvoice:
+                case InvoiceType.HireInvoice:
+                case InvoiceType.TaxInvoice:
+                case InvoiceType.DelcredereInvoice:
+                case InvoiceType.FactoredInvoice:
+                case InvoiceType.LeaseInvoice:
+                case InvoiceType.ConsignmentInvoice:
+                case InvoiceType.InsurersInvoice:
+                case InvoiceType.ForwardersInvoice:
+                case InvoiceType.FreightInvoice:
+                case InvoiceType.ConsularInvoice:
+                case InvoiceType.PartialConstructionInvoice:
+                case InvoiceType.PartialFinalConstructionInvoice:
+                case InvoiceType.FinalConstructionInvoice:
+                case InvoiceType.CustomsInvoice: return "RECHNUNG";
+                case InvoiceType.SelfBilledInvoice: // 389 is the "Gutschriftsverfahren" in the ZUGFeRD 1.0 code list
+                case InvoiceType.SelfBilledFactoredInvoice:
+                case InvoiceType.CreditNote:
+                case InvoiceType.CreditNoteRelatedToGoodsOrServices:
+                case InvoiceType.CreditNoteRelatedToFinancialAdjustments:
+                case InvoiceType.SelfBilledCreditNote:
+                case InvoiceType.ConsolidatedCreditNoteGoodsAndServices:
+                case InvoiceType.CreditNoteForPriceVariation:
+                case InvoiceType.DelcredereCreditNote:
+                case InvoiceType.FactoredCreditNote:
+                case InvoiceType.OcrPaymentCreditNote:
+                case InvoiceType.SelfBilledFactoredCreditNote:
+                case InvoiceType.PrepaymentCreditNoteCorrected:
+                case InvoiceType.ForwardersCreditNote: return "GUTSCHRIFT";
+                case InvoiceType.DebitNote:
+                case InvoiceType.DebitNoteRelatedToGoodsOrServices:
+                case InvoiceType.SelfBilledDebitNote: return "BELASTUNGSANZEIGE";
                 case InvoiceType.DebitnoteRelatedToFinancialAdjustments: return "WERTBELASTUNG";
-                case InvoiceType.DebitNote: return String.Empty;
-                case InvoiceType.SelfBilledInvoice: return String.Empty;
-                default: return String.Empty;
+                case InvoiceType.PartialInvoice: return "TEILRECHNUNG";
+                case InvoiceType.PrepaymentInvoice:
+                case InvoiceType.SelfPrepaymentInvoice: return "VORAUSZAHLUNGSRECHNUNG";
+                case InvoiceType.ProformaInvoice: return "PROFORMARECHNUNG";
+                case InvoiceType.InvoiceInformation: return "KEINERECHNUNG";
+                case InvoiceType.Correction:
+                case InvoiceType.SelfBilledCorrectiveInvoice:
+                case InvoiceType.FactoredCorrectiveInvoice:
+                case InvoiceType.SelfBilledFactoredCorrectiveInvoice: return "KORREKTURRECHNUNG";
+                default: return null;
             }
         } // !_translateInvoiceType()
 

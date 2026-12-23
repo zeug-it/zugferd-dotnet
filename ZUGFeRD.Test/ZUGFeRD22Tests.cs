@@ -762,6 +762,36 @@ namespace ZUGFeRD.Test
         } // !TestMissingOptionalValueDoesNotThrow()
 
 
+        /// <summary>
+        /// ZUGFeRD 1.0 requires a document name; without <see cref="InvoiceDescriptor.Name"/> it is derived from the type (issue 20).
+        /// </summary>
+        [TestMethod]
+        [DataRow(null, InvoiceType.Invoice, "RECHNUNG")]
+        [DataRow(" ", InvoiceType.InsurersInvoice, "RECHNUNG")]
+        [DataRow(null, InvoiceType.CreditNote, "GUTSCHRIFT")]
+        [DataRow(null, InvoiceType.SelfBilledInvoice, "GUTSCHRIFT")]
+        [DataRow(null, InvoiceType.SelfBilledDebitNote, "BELASTUNGSANZEIGE")]
+        [DataRow(null, InvoiceType.DebitnoteRelatedToFinancialAdjustments, "WERTBELASTUNG")]
+        [DataRow(null, InvoiceType.PartialInvoice, "TEILRECHNUNG")]
+        [DataRow(null, InvoiceType.PrepaymentInvoice, "VORAUSZAHLUNGSRECHNUNG")]
+        [DataRow(null, InvoiceType.ProformaInvoice, "PROFORMARECHNUNG")]
+        [DataRow(null, InvoiceType.InvoiceInformation, "KEINERECHNUNG")]
+        [DataRow(null, InvoiceType.Correction, "KORREKTURRECHNUNG")]
+        [DataRow("WARENRECHNUNG", InvoiceType.Correction, "WARENRECHNUNG")] // a given name is kept
+        [DataRow("WERTERMITTLUNG", InvoiceType.PaymentValuation, "WERTERMITTLUNG")]
+        public void TestVersion1DocumentName(string? name, InvoiceType type, string expected)
+        {
+            InvoiceDescriptor desc = _InvoiceProvider.CreateInvoice();
+            desc.Name = name;
+            desc.Type = type;
+
+            using MemoryStream stream = new MemoryStream();
+            desc.Save(stream, ZUGFeRDVersion.Version1, Profile.Comfort);
+            Assert.AreEqual(expected, InvoiceDescriptor.Load(stream).Name);
+            Assert.AreEqual(name, desc.Name); // the descriptor is not changed
+        } // !TestVersion1DocumentName()
+
+
         private static void _removeValue(InvoiceDescriptor desc, string businessTerm)
         {
             switch (businessTerm)
@@ -773,7 +803,7 @@ namespace ZUGFeRD.Test
                 case "BT-126": desc.TradeLineItems.Add(new TradeLineItem(null) { Name = "Item", UnitCode = QuantityCodes.C62, TaxCategoryCode = TaxCategoryCodes.S, TaxPercent = 19m }); break;
                 case "BT-151": desc.TradeLineItems[0].TaxCategoryCode = null; break;
                 case "BT-153": desc.TradeLineItems[0].Name = null; break;
-                case "ram:Name": desc.Name = null; break;
+                case "ram:Name": desc.Name = null; desc.Type = InvoiceType.PaymentValuation; break; // no name derivable
                 case "product": desc.TradeLineItems.Add(new TradeLineItem("99") { UnitCode = QuantityCodes.C62, TaxCategoryCode = TaxCategoryCodes.S, TaxPercent = 19m }); break;
                 default: throw new ArgumentException(businessTerm);
             }

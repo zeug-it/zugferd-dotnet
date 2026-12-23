@@ -604,7 +604,6 @@ namespace ZUGFeRD.Test
         public void SavingThenReadingAppliedTradeTaxes(ZUGFeRDVersion version, Profile profile)
         {
             InvoiceDescriptor expected = InvoiceDescriptor.CreateInvoice("123", new DateTime(2024, 12, 5), CurrencyCodes.EUR);
-            expected.Name = "RECHNUNG"; // mandatory in ZUGFeRD 1.0
             var lineItem = expected.AddTradeLineItem(name: "Something",
                 grossUnitPrice: 9.9m,
                 netUnitPrice: 9.9m,
