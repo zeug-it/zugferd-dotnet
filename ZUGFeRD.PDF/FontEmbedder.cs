@@ -34,6 +34,8 @@ namespace ZUGFeRD.PDF
     internal static class FontEmbedder
     {
         private const int SymbolicFlag = 4;
+        private const int MaxNameLength = 127; // limit of PDF 1.7 for names
+        private const int MaxReasonLength = 300;
 
         // Fonts with the same metrics, so replacing one by another keeps the layout.
         private static readonly string[][] _metricCompatibleFamilies =
@@ -57,6 +59,7 @@ namespace ZUGFeRD.PDF
         {
             var failures = new SortedSet<string>(StringComparer.Ordinal);
             var embeddedFonts = new Dictionary<string, PdfDictionary>(StringComparer.Ordinal);
+            var embeddedFiles = new Dictionary<string, PdfReference>(StringComparer.Ordinal);
 
             foreach (PdfDictionary font in _FindFonts(document).ToList())
             {
@@ -70,11 +73,11 @@ namespace ZUGFeRD.PDF
                 string baseFont = font.Elements.GetString("/BaseFont").TrimStart('/').Split('+').Last();
                 try
                 {
-                    _Embed(document, font, subtype, descriptor, baseFont, getInstalledFonts, embeddedFonts);
+                    _Embed(document, font, subtype, descriptor, baseFont, getInstalledFonts, embeddedFonts, embeddedFiles);
                 }
                 catch (Exception ex)
                 {
-                    failures.Add($"'{baseFont}' ({subtype.TrimStart('/')}): {ex.Message}");
+                    failures.Add($"'{_ToLogText(baseFont, MaxNameLength)}' ({_ToLogText(subtype.TrimStart('/'), MaxNameLength)}): {_ToLogText(ex.Message, MaxReasonLength)}");
                 }
             }
 
@@ -82,7 +85,7 @@ namespace ZUGFeRD.PDF
         } // !EmbedMissingFonts()
 
 
-        private static void _Embed(PdfDocument document, PdfDictionary font, string subtype, PdfDictionary descriptor, string baseFont, Func<IEnumerable<InstalledFont>> getInstalledFonts, Dictionary<string, PdfDictionary> embeddedFonts)
+        private static void _Embed(PdfDocument document, PdfDictionary font, string subtype, PdfDictionary descriptor, string baseFont, Func<IEnumerable<InstalledFont>> getInstalledFonts, Dictionary<string, PdfDictionary> embeddedFonts, Dictionary<string, PdfReference> embeddedFiles)
         {
             if (subtype.StartsWith("/CIDFont", StringComparison.Ordinal))
             {
@@ -104,7 +107,7 @@ namespace ZUGFeRD.PDF
             }
             if (!installedFont.IsEmbeddable)
             {
-                throw new NotSupportedException($"'{installedFont.FilePath}' forbids embedding (OS/2 fsType).");
+                throw new NotSupportedException($"'{Path.GetFileName(installedFont.FilePath)}' forbids embedding (OS/2 fsType).");
             }
 
             if (isWinAnsi && embeddedFonts.TryGetValue(installedFont.FilePath, out PdfDictionary embeddedFont))
@@ -113,10 +116,16 @@ namespace ZUGFeRD.PDF
                 return;
             }
 
-            byte[] fontFile = File.ReadAllBytes(installedFont.FilePath);
+            if (!isWinAnsi && embeddedFiles.TryGetValue(installedFont.FilePath, out PdfReference embeddedFile))
+            {
+                descriptor.Elements["/FontFile2"] = embeddedFile;
+                return;
+            }
+
+            byte[] fontFile = _ReadFontFile(installedFont.FilePath);
             if (fontFile[0] == 'O') // OTTO
             {
-                throw new NotSupportedException($"'{installedFont.FilePath}' has CFF outlines, which are not supported.");
+                throw new NotSupportedException($"'{Path.GetFileName(installedFont.FilePath)}' has CFF outlines, which are not supported.");
             }
 
             if (isWinAnsi)
@@ -127,9 +136,35 @@ namespace ZUGFeRD.PDF
             else
             {
                 // the used characters are unknown without evaluating the encoding, so the whole file is embedded
-                descriptor.Elements["/FontFile2"] = _AddFontProgram(document, fontFile);
+                PdfReference program = _AddFontProgram(document, fontFile);
+                embeddedFiles.Add(installedFont.FilePath, program);
+                descriptor.Elements["/FontFile2"] = program;
             }
         } // !_Embed()
+
+
+        private static byte[] _ReadFontFile(string path)
+        {
+            try
+            {
+                return File.ReadAllBytes(path);
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                // the original message contains the full path
+                throw new IOException($"'{Path.GetFileName(path)}' could not be read ({ex.GetType().Name}).", ex);
+            }
+        } // !_ReadFontFile()
+
+
+        /// <summary>
+        /// Font names come from the PDF: without line breaks and other control characters they cannot forge log entries.
+        /// </summary>
+        private static string _ToLogText(string value, int maxLength)
+        {
+            string text = string.Concat(value.Take(maxLength).Select(c => char.IsControl(c) || c == '\u2028' || c == '\u2029' ? '?' : c));
+            return value.Length > maxLength ? text + "..." : text;
+        } // !_ToLogText()
 
 
         /// <summary>

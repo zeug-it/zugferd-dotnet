@@ -112,6 +112,49 @@ public class FontEmbedderTests
 
 
     [TestMethod]
+    public void FontsFromTheSameFileShareOneFontProgram()
+    {
+        using var document = PdfReader.Open(_CreatePdf("TrueType", "ArialMT", hasDescriptor: true, encoding: "MacRomanEncoding"), PdfDocumentOpenMode.Modify);
+        PdfDictionary fonts = document.Pages[0].Resources.Elements.GetDictionary("/Font")!;
+        for (int i = 1; i <= 3; i++)
+        {
+            var font = new PdfDictionary(document);
+            foreach (string key in new[] { "/Type", "/Subtype", "/BaseFont", "/Encoding" })
+            {
+                font.Elements[key] = _GetFont(document.Pages[0].Resources).Elements[key]!.Clone();
+            }
+            var descriptor = new PdfDictionary(document);
+            descriptor.Elements.SetName("/Type", "/FontDescriptor");
+            descriptor.Elements.SetInteger("/Flags", 32);
+            document.Internals.AddObject(descriptor);
+            font.Elements["/FontDescriptor"] = descriptor.Reference!;
+            document.Internals.AddObject(font);
+            fonts.Elements["/F" + i] = font.Reference!;
+        }
+
+        Assert.IsEmpty(FontEmbedder.EmbedMissingFonts(document, FontInfoProvider.GetInstalledFonts));
+
+        var programs = Enumerable.Range(0, 4)
+            .Select(i => (PdfReference)fonts.Elements.GetDictionary("/F" + i)!.Elements.GetDictionary("/FontDescriptor")!.Elements["/FontFile2"]!);
+        Assert.AreEqual(1, programs.Select(program => program.ObjectNumber).Distinct().Count());
+        Assert.AreEqual(1, document.Internals.GetAllObjects().OfType<PdfDictionary>().Count(item => item.Elements.ContainsKey("/Length1")));
+    }
+
+
+    [TestMethod]
+    public void ReportedFontNamesCannotForgeLogEntries()
+    {
+        using var document = PdfReader.Open(_CreatePdf("TrueType", "Placeholder", hasDescriptor: true), PdfDocumentOpenMode.Modify);
+        _GetFont(document.Pages[0].Resources).Elements["/BaseFont"] = new PdfName("/Evil\r\nERROR forged\u2028" + new string('x', 500));
+
+        string failure = FontEmbedder.EmbedMissingFonts(document, () => Array.Empty<InstalledFont>()).Single();
+
+        StringAssert.StartsWith(failure, "'Evil??ERROR forged?xxx");
+        Assert.IsTrue(failure.Length < 200, failure);
+    }
+
+
+    [TestMethod]
     public void RestrictedFontsAreReportedAndNotEmbedded()
     {
         using var document = PdfReader.Open(_CreatePdf("TrueType", "ArialMT", hasDescriptor: true), PdfDocumentOpenMode.Modify);
@@ -121,6 +164,7 @@ public class FontEmbedderTests
 
         StringAssert.Contains(failure, "'ArialMT'");
         StringAssert.Contains(failure, "fsType");
+        Assert.IsFalse(failure.Contains(Path.GetDirectoryName(restricted.FilePath)!), failure);
         Assert.IsFalse(_GetFont(document.Pages[0].Resources).Elements.GetDictionary("/FontDescriptor")!.Elements.ContainsKey("/FontFile2"));
     }
 
