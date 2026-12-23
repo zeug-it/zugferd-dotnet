@@ -18,7 +18,6 @@
  */
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
@@ -113,7 +112,7 @@ namespace ZUGFeRD.PDF
             using (var md5 = MD5.Create())
                 parameters.Elements["/CheckSum"] = new PdfLiteral("<" + BitConverter.ToString(md5.ComputeHash(xml)).Replace("-", "") + ">");
             parameters.Elements["/Size"] = new PdfInteger(xml.Length);
-            parameters.Elements["/ModDate"] = new PdfString("D:" + DateTime.UtcNow.ToString("yyyyMMddHHmmss", CultureInfo.InvariantCulture) + "Z");
+            parameters.Elements["/ModDate"] = new PdfString(InvoiceDescriptorPdfSaver.FormatPdfDateTime(DateTime.UtcNow));
             var embedded = new PdfDictionary(document);
             embedded.CreateStream(xml);
             embedded.Elements["/Type"] = new PdfName("/EmbeddedFile");

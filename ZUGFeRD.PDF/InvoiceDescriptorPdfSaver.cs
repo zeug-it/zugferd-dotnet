@@ -19,6 +19,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -183,7 +184,7 @@ namespace ZUGFeRD.PDF
 
             PdfDictionary xmlParamsDict = new PdfDictionary();
             xmlParamsDict.Elements.Add("/CheckSum", new PdfLiteral($"<{xmlChecksum}>"));
-            xmlParamsDict.Elements.Add("/ModDate", new PdfString(_FormatPdfDateTime(DateTime.UtcNow)));
+            xmlParamsDict.Elements.Add("/ModDate", new PdfString(FormatPdfDateTime(DateTime.UtcNow)));
             xmlParamsDict.Elements.Add("/Size", new PdfInteger(xmlFileBytes.Length));
 
 
@@ -505,23 +506,15 @@ namespace ZUGFeRD.PDF
         } // !_EscapeXml()
 
 
-        private static string _FormatPdfDateTime(DateTime dateTime)
+        internal static string FormatPdfDateTime(DateTime utcDateTime)
         {
-            // Get the offset for the current time zone
-            TimeSpan offset = TimeZoneInfo.Local.GetUtcOffset(dateTime);
-
-            // Format the offset as "+HH'mm'" or "-HH'mm'"
-            string offsetString = $"{(offset >= TimeSpan.Zero ? "+" : "-")}{offset.Hours:00}'{offset.Minutes:00}'";
-
-            // Format the datetime according to the PDF specification
-            return $"D:{dateTime:yyyyMMddHHmmss}{offsetString}";
-        } // !_FormatPdfDateTime()
+            return "D:" + utcDateTime.ToString("yyyyMMddHHmmss", CultureInfo.InvariantCulture) + "Z";
+        } // !FormatPdfDateTime()
 
 
-        private static string _FormatXMPDateTime(DateTime dateTime)
+        private static string _FormatXMPDateTime(DateTime utcDateTime)
         {
-            DateTime utcTime = dateTime.ToUniversalTime();
-            return $"{utcTime:yyyy-MM-ddTHH:mm}Z";
+            return utcDateTime.ToString("yyyy-MM-ddTHH:mm", CultureInfo.InvariantCulture) + "Z";
         } // !_FormatXMPDateTime()
 
 

@@ -543,5 +543,31 @@ namespace ZUGFeRD.PDF.Test
                 Assert.IsTrue(await new VeraPdfA3Verifier(verapdf).IsPdfA3BAsync(target, CancellationToken.None));
             }
         } // !MetadataDescribesTheEmbeddedInvoice()
+
+
+        [TestMethod]
+        public async Task TimestampsAreUtcAndDoNotDependOnTheCulture()
+        {
+            var originalCulture = System.Globalization.CultureInfo.CurrentCulture;
+            DateTime before = DateTime.UtcNow;
+            try
+            {
+                System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo("ar-SA"); // Hijri calendar
+                using var target = await _SaveDummyAsync(ZUGFeRDVersion.Version23, Profile.Comfort);
+                using var document = PdfReader.Open(target, PdfDocumentOpenMode.Import);
+                var catalog = document.Internals.Catalog;
+                var file = (PdfDictionary)((PdfReference)catalog.Elements.GetArray("/AF")!.Elements[0]).Value;
+                string modDate = file.Elements.GetDictionary("/EF")!.Elements.GetDictionary("/F")!.Elements.GetDictionary("/Params")!.Elements.GetString("/ModDate");
+                var written = DateTime.ParseExact(modDate, "'D:'yyyyMMddHHmmss'Z'", System.Globalization.CultureInfo.InvariantCulture,
+                    System.Globalization.DateTimeStyles.AssumeUniversal | System.Globalization.DateTimeStyles.AdjustToUniversal);
+                Assert.IsTrue(written >= before.AddSeconds(-1) && written <= DateTime.UtcNow, modDate);
+                string xmp = System.Text.Encoding.UTF8.GetString(catalog.Elements.GetDictionary("/Metadata")!.Stream.UnfilteredValue);
+                StringAssert.Contains(xmp, "<xmp:CreateDate>" + before.Year);
+            }
+            finally
+            {
+                System.Globalization.CultureInfo.CurrentCulture = originalCulture;
+            }
+        } // !TimestampsAreUtcAndDoNotDependOnTheCulture()
     }
 }
