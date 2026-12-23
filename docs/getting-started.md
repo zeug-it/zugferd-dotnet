@@ -264,3 +264,5 @@ await InvoicePdfProcessor.SaveToPdfAsync("zugferd-invoice.pdf", ZUGFeRDVersion.V
 InvoicePdfProcessor.SaveToPdf("zugferd-invoice.pdf", ZUGFeRDVersion.Version23, Profile.Comfort, ZUGFeRDFormats.CII, "input-invoice.pdf", descriptor);
 ```
 
+The metadata declares PDF/A-3b. The accessible level 3a is not claimed, because the source pages are not tagged.
+

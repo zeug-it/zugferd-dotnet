@@ -484,5 +484,64 @@ namespace ZUGFeRD.PDF.Test
             Assert.AreEqual(descriptor.InvoiceNo, embedded.InvoiceNo);
             Assert.AreEqual(Profile.Extended, embedded.Profile);
         } // !TestWithoutBasefont()
+
+
+        private async Task<MemoryStream> _SaveDummyAsync(ZUGFeRDVersion version, Profile profile)
+        {
+            var target = new MemoryStream();
+            using var source = File.OpenRead(_makeSurePathIsCrossPlatformCompatible(@"..\..\..\dummy.pdf"));
+            await InvoicePdfProcessor.SaveToPdfAsync(target, version, profile, ZUGFeRDFormats.CII, source, new InvoiceProvider().CreateInvoice());
+            target.Position = 0;
+            return target;
+        } // !_SaveDummyAsync()
+
+
+        [TestMethod]
+        [DataRow(ZUGFeRDVersion.Version1, Profile.Basic, "1.0", "BASIC", "ZUGFeRD XML file")]
+        [DataRow(ZUGFeRDVersion.Version1, Profile.Comfort, "1.0", "COMFORT", "ZUGFeRD XML file")]
+        [DataRow(ZUGFeRDVersion.Version1, Profile.Extended, "1.0", "EXTENDED", "ZUGFeRD XML file")]
+        [DataRow(ZUGFeRDVersion.Version20, Profile.Minimum, "2p0", "MINIMUM", "ZUGFeRD XML file")]
+        [DataRow(ZUGFeRDVersion.Version20, Profile.Basic, "2p0", "BASIC", "ZUGFeRD XML file")]
+        [DataRow(ZUGFeRDVersion.Version20, Profile.Comfort, "2p0", "EN 16931", "ZUGFeRD XML file")]
+        [DataRow(ZUGFeRDVersion.Version20, Profile.Extended, "2p0", "EXTENDED", "ZUGFeRD XML file")]
+        [DataRow(ZUGFeRDVersion.Version23, Profile.Minimum, "1.0", "MINIMUM", "Factur-X XML file")]
+        [DataRow(ZUGFeRDVersion.Version23, Profile.Basic, "1.0", "BASIC", "Factur-X XML file")]
+        [DataRow(ZUGFeRDVersion.Version23, Profile.Comfort, "1.0", "EN 16931", "Factur-X XML file")]
+        [DataRow(ZUGFeRDVersion.Version23, Profile.Extended, "1.0", "EXTENDED", "Factur-X XML file")]
+        [DataRow(ZUGFeRDVersion.Version23, Profile.XRechnung1, "1p2", "XRECHNUNG", "XRechnung XML file")]
+        [DataRow(ZUGFeRDVersion.Version23, Profile.XRechnung, "3.0", "XRECHNUNG", "XRechnung XML file")]
+        public async Task MetadataDescribesTheEmbeddedInvoice(ZUGFeRDVersion version, Profile profile, string xmpVersion, string conformanceLevel, string description)
+        {
+            using var target = await _SaveDummyAsync(version, profile);
+            using (var document = PdfReader.Open(target, PdfDocumentOpenMode.Import))
+            {
+                var catalog = document.Internals.Catalog;
+                var xmp = System.Xml.Linq.XDocument.Parse(System.Text.Encoding.UTF8.GetString(catalog.Elements.GetDictionary("/Metadata")!.Stream.UnfilteredValue));
+                string Value(string localName) => xmp.Descendants().Single(element => element.Name.LocalName == localName).Value;
+
+                Assert.AreEqual("xmpmeta", xmp.Root!.Name.LocalName);
+                Assert.AreEqual("B", Value("conformance"));
+                Assert.AreEqual(xmpVersion, Value("Version"));
+                Assert.AreEqual(conformanceLevel, Value("ConformanceLevel"));
+                // the properties must be written in the namespace the extension schema declares
+                Assert.AreEqual(Value("namespaceURI"), xmp.Descendants().Single(element => element.Name.LocalName == "ConformanceLevel").Name.NamespaceName);
+
+                Assert.AreEqual(document.Info.Creator, Value("CreatorTool"));
+                Assert.AreEqual(document.Info.Producer, Value("Producer"));
+                Assert.IsFalse(xmp.ToString().Contains("s2", StringComparison.OrdinalIgnoreCase));
+                Assert.IsFalse(catalog.Elements.ContainsKey("/StructTreeRoot"));
+                Assert.IsFalse(catalog.Elements.ContainsKey("/MarkInfo"));
+
+                var file = (PdfDictionary)((PdfReference)catalog.Elements.GetArray("/AF")!.Elements[0]).Value;
+                Assert.AreEqual(description, file.Elements.GetString("/Desc"));
+            }
+
+            string? verapdf = Environment.GetEnvironmentVariable("VERAPDF_EXECUTABLE");
+            if (!string.IsNullOrEmpty(verapdf))
+            {
+                target.Position = 0;
+                Assert.IsTrue(await new VeraPdfA3Verifier(verapdf).IsPdfA3BAsync(target, CancellationToken.None));
+            }
+        } // !MetadataDescribesTheEmbeddedInvoice()
     }
 }

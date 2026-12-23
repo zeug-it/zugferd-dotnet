@@ -26,6 +26,7 @@ using System.Resources;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading.Tasks;
+using System.Xml.Linq;
 using PdfSharp.Pdf;
 using PdfSharp.Pdf.IO;
 
@@ -33,6 +34,12 @@ namespace ZUGFeRD.PDF
 {
     internal class InvoiceDescriptorPdfSaver
     {
+        private const string ProductName = "zugferd-dotnet";
+
+        // PDFsharp keeps only an Info /Producer that starts with its own title, so XMP and Info both name PDFsharp
+        private static readonly string _producer = PdfSharp.PdfSharpProductVersionInformation.Producer;
+
+
         internal static async Task SaveAsync(Stream targetStream, ZUGFeRDVersion version, Profile profile, ZUGFeRDFormats format, Stream pdfSourceStream, InvoiceDescriptor descriptor)
         {
             if (pdfSourceStream == null)
@@ -204,7 +211,7 @@ namespace ZUGFeRD.PDF
 
             PdfDictionary af0Dict = new PdfDictionary();
             af0Dict.Elements.Add("/AFRelationship", new PdfName($"/{relationship}"));
-            af0Dict.Elements.Add("/Desc", new PdfString("Factur-X XML file"));
+            af0Dict.Elements.Add("/Desc", new PdfString(_DetermineAttachmentDescription(version, profile)));
             af0Dict.Elements.Add("/Type", new PdfName("/Filespec"));
             af0Dict.Elements.Add("/F", new PdfString(invoiceFilename));
             PdfDictionary af1Dict = new PdfDictionary();
@@ -222,7 +229,8 @@ namespace ZUGFeRD.PDF
 
 
             var dateTimeNow = DateTime.UtcNow;
-            var conformanceLevelName = profile.GetXMPName();
+            // ZUGFeRD 1.0 names the level COMFORT; EN 16931 was introduced with 2.0
+            var conformanceLevelName = (version == ZUGFeRDVersion.Version1 && profile == Profile.Comfort) ? "COMFORT" : profile.GetXMPName();
 
             string xmpVersion;            
             switch (version)
@@ -234,7 +242,12 @@ namespace ZUGFeRD.PDF
                     xmpVersion = "2p0";
                     break;
                 case ZUGFeRDVersion.Version23:
-                    xmpVersion = (profile == Profile.XRechnung) ? "3.0" : "1.0"; // ZUGFeRD 2.3 = Factur-X 1.0
+                    switch (profile)
+                    {
+                        case Profile.XRechnung: xmpVersion = "3.0"; break;
+                        case Profile.XRechnung1: xmpVersion = "1p2"; break; // ZUGFeRD 2.1.1 technical supplement "Reference Profiles", table 2
+                        default: xmpVersion = "1.0"; break; // ZUGFeRD 2.3 = Factur-X 1.0
+                    }
                     break;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(version), "Unknown version");
@@ -248,24 +261,19 @@ namespace ZUGFeRD.PDF
                 case ZUGFeRDVersion.Version23: metadataResource = "ZUGFeRD.PDF.Resources.PdfMetadataTemplate-2.3.xml"; break;
             }
 
-            string pdfMetadataTemplate = System.Text.Encoding.Default.GetString(_LoadEmbeddedResource(metadataResource));
+            string pdfMetadataTemplate = Encoding.UTF8.GetString(_LoadEmbeddedResource(metadataResource)).Replace("\r\n", "\n").TrimEnd('\n');
             var xmpmeta = pdfMetadataTemplate
                 .Replace("{{InvoiceFilename}}", invoiceFilename)
                 .Replace("{{CreationDate}}", _FormatXMPDateTime(dateTimeNow))
                 .Replace("{{ModificationDate}}", _FormatXMPDateTime(dateTimeNow))
-                .Replace("{{DocumentTitle}}", safeDocumentTitle)
                 .Replace("{{Version}}", xmpVersion)
-                .Replace("{{DocumentDescription}}", safeDocumentDescription)
-                .Replace("{{ConformanceLevel}}", conformanceLevelName);
+                .Replace("{{ConformanceLevel}}", conformanceLevelName)
+                .Replace("{{ProductName}}", ProductName)
+                .Replace("{{Producer}}", _EscapeXml(_producer))
+                .Replace("{{DocumentTitle}}", _EscapeXml(safeDocumentTitle))
+                .Replace("{{DocumentDescription}}", _EscapeXml(safeDocumentDescription));
 
-            var metadataBytes = System.Text.Encoding.UTF8.GetBytes(xmpmeta);
-            if (metadataBytes[metadataBytes.Length - 1] == 0x0A) // remove trailing EOL
-            {
-                var trimmedMetadataBytes = new byte[metadataBytes.Length - 1];
-                Array.Copy(metadataBytes, trimmedMetadataBytes, trimmedMetadataBytes.Length); // remove eol marker
-                metadataBytes = trimmedMetadataBytes;
-            }
-            
+            var metadataBytes = Encoding.UTF8.GetBytes(xmpmeta);
 
             //            var metadataEncodedBytes = PdfSharp.Pdf.Filters.Filtering.FlateDecode.Encode(metadataBytes);
 
@@ -288,20 +296,6 @@ namespace ZUGFeRD.PDF
             namesDict.Elements.Add("/EmbeddedFiles", embeddedFilesDict);
             outputDocument.Internals.Catalog.Elements.Add("/Names", namesDict);
 
-            // MarkInfo
-            PdfDictionary markInfoDict = new PdfDictionary();
-            markInfoDict.Elements.Add("/Marked", new PdfBoolean(true));
-            outputDocument.Internals.Catalog.Elements.Add("/MarkInfo", markInfoDict);
-
-            // StructureRoot
-            PdfDictionary structTreeRoot = new PdfDictionary();
-            structTreeRoot.Elements["/Type"] = new PdfName("/StructTreeRoot");            
-            PdfDictionary structElement = new PdfDictionary();
-            structElement.Elements["/Type"] = new PdfName("/StructElem");
-            structElement.Elements["/S"] = new PdfName("/Document");
-            structElement.Elements["/P"] = structTreeRoot;
-            outputDocument.Internals.Catalog.Elements.Add("/StructTreeRoot", structTreeRoot);
-
             // Profile
             PdfDictionary rgbProfileDict = new PdfDictionary();
             rgbProfileDict.CreateStream(_LoadEmbeddedResource("ZUGFeRD.PDF.Resources.sRGB-IEC61966-2.1.icc"));
@@ -318,7 +312,8 @@ namespace ZUGFeRD.PDF
             var outputIntentsArray = new PdfArray();
             outputIntentsArray.Elements.Add(outputIntent0Dict.Reference);
             outputDocument.Internals.Catalog.Elements.Add("/OutputIntents", outputIntentsArray);
-            outputDocument.Info.Creator = "S2 Industries";
+            outputDocument.Info.Creator = ProductName;
+            outputDocument.Info.Elements.SetString("/Producer", _producer);
 
             _EmbedFonts(outputDocument);
 
@@ -490,6 +485,24 @@ namespace ZUGFeRD.PDF
 
             return "factur-x.xml";
         } // !_DetermineFilenameBasedOnVersionAndProfile()
+
+
+        private static string _DetermineAttachmentDescription(ZUGFeRDVersion version, Profile profile)
+        {
+            if ((version == ZUGFeRDVersion.Version1) || (version == ZUGFeRDVersion.Version20))
+            {
+                return "ZUGFeRD XML file";
+            }
+
+            return ((profile == Profile.XRechnung1) || (profile == Profile.XRechnung)) ? "XRechnung XML file" : "Factur-X XML file";
+        } // !_DetermineAttachmentDescription()
+
+
+        private static string _EscapeXml(string value)
+        {
+            // unlike SecurityElement.Escape this rejects characters that XML cannot represent
+            return new XText(value).ToString();
+        } // !_EscapeXml()
 
 
         private static string _FormatPdfDateTime(DateTime dateTime)
