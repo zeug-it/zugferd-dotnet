@@ -244,5 +244,46 @@ namespace ZUGFeRD
                 writer.WriteEndElement(); // !ram:BasisPeriodMeasure
             }
         } // !_writePaymentTermsBasis()
+
+
+        /// <summary>
+        /// Writes SpecifiedTradeProduct/IncludedReferencedProduct of a CII line (BG-X-1, Extended only).
+        /// IndustryAssignedID exists only since ZUGFeRD 2.1.
+        /// </summary>
+        protected void _writeCiiIncludedReferencedProducts(ProfileAwareXmlTextWriter writer, List<IncludedReferencedProduct> products, bool withIndustryAssignedID = false)
+        {
+            foreach (IncludedReferencedProduct product in products)
+            {
+                writer.WriteStartElement("ram", "IncludedReferencedProduct", Profile.Extended);
+                if (!String.IsNullOrWhiteSpace(product.GlobalID?.GetSchemeID()) && !String.IsNullOrWhiteSpace(product.GlobalID.ID))
+                {
+                    writer.WriteStartElement("ram", "GlobalID");
+                    writer.WriteAttributeString("schemeID", product.GlobalID.GetSchemeID());
+                    writer.WriteValue(product.GlobalID.ID);
+                    writer.WriteEndElement(); // !ram:GlobalID
+                }
+
+                writer.WriteOptionalElementString("ram", "SellerAssignedID", product.SellerAssignedID);
+                writer.WriteOptionalElementString("ram", "BuyerAssignedID", product.BuyerAssignedID);
+                if (withIndustryAssignedID)
+                {
+                    writer.WriteOptionalElementString("ram", "IndustryAssignedID", product.IndustryAssignedID);
+                }
+                writer.WriteOptionalElementString("ram", "Name", product.Name); // BT-X-18
+                writer.WriteOptionalElementString("ram", "Description", product.Description);
+
+                if (product.UnitQuantity.HasValue)
+                {
+                    writer.WriteStartElement("ram", "UnitQuantity");
+                    if (product.UnitCode.HasValue)
+                    {
+                        writer.WriteAttributeString("unitCode", product.UnitCode.Value.EnumToString());
+                    }
+                    writer.WriteValue(_formatDecimal(product.UnitQuantity, 4));
+                    writer.WriteEndElement(); // !ram:UnitQuantity
+                }
+                writer.WriteEndElement(); // !ram:IncludedReferencedProduct
+            }
+        } // !_writeCiiIncludedReferencedProducts()
     }
 }

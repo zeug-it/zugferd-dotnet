@@ -281,33 +281,7 @@ namespace ZUGFeRD
                     _writeOptionalParty(_Writer, PartyTypes.ManufacturerTradeParty, tradeLineItem.Manufacturer, Profile.Extended);
                 }
 
-                if ((descriptor.Profile == Profile.Extended) && (tradeLineItem.IncludedReferencedProducts?.Any() == true)) // BG-X-1
-                {
-                    foreach (var includedItem in tradeLineItem.IncludedReferencedProducts)
-                    {
-                        _Writer.WriteStartElement("ram", "IncludedReferencedProduct");
-                        if ((includedItem.GlobalID != null) && !String.IsNullOrWhiteSpace(includedItem.GlobalID.GetSchemeID()) && !String.IsNullOrWhiteSpace(includedItem.GlobalID.ID))
-                        {
-                            _writeElementWithAttributeWithPrefix(_Writer, "ram", "GlobalID", "schemeID", includedItem.GlobalID.GetSchemeID(), includedItem.GlobalID.ID);
-                        }
-
-                        _Writer.WriteOptionalElementString("ram", "SellerAssignedID", includedItem.SellerAssignedID);
-                        _Writer.WriteOptionalElementString("ram", "BuyerAssignedID", includedItem.BuyerAssignedID);
-                        _Writer.WriteOptionalElementString("ram", "IndustryAssignedID", includedItem.IndustryAssignedID);
-                        _Writer.WriteOptionalElementString("ram", "Name", includedItem.Name); // BT-X-18
-                        _Writer.WriteOptionalElementString("ram", "Description", includedItem.Description);
-
-                        if (includedItem.UnitQuantity.HasValue && includedItem.UnitCode.HasValue)
-                        {
-                            _writeElementWithAttributeWithPrefix(_Writer, "ram", "UnitQuantity", "unitCode", includedItem.UnitCode.Value.EnumToString(), _formatDecimal(includedItem.UnitQuantity, 4));
-                        }
-                        else if (includedItem.UnitQuantity.HasValue)
-                        {
-                            _Writer.WriteElementString("ram", "UnitQuantity", _formatDecimal(includedItem.UnitQuantity, 4));
-                        }
-                        _Writer.WriteEndElement(); // !ram:IncludedReferencedProduct
-                    }
-                }
+                _writeCiiIncludedReferencedProducts(_Writer, tradeLineItem.IncludedReferencedProducts, withIndustryAssignedID: true); // BG-X-1
 
                 _Writer.WriteEndElement(); // !ram:SpecifiedTradeProduct(Basic|Comfort|Extended|XRechnung)
                 #endregion
