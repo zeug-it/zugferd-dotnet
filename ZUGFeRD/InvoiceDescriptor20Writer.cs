@@ -684,8 +684,8 @@ namespace ZUGFeRD
                         if (this._Descriptor.PaymentMeans.FinancialCard != null)
                         {
                             _Writer.WriteStartElement("ram", "ApplicableTradeSettlementFinancialCard", Profile.Comfort | Profile.Extended | Profile.XRechnung);
-                            _Writer.WriteElementString("ram", "ID", _Descriptor.PaymentMeans.FinancialCard.Id);
-                            _Writer.WriteElementString("ram", "CardholderName", _Descriptor.PaymentMeans.FinancialCard.CardholderName);
+                            _Writer.WriteOptionalElementString("ram", "ID", _Descriptor.PaymentMeans.FinancialCard.Id);
+                            _Writer.WriteOptionalElementString("ram", "CardholderName", _Descriptor.PaymentMeans.FinancialCard.CardholderName);
                             _Writer.WriteEndElement(); // !ram:ApplicableTradeSettlementFinancialCard
                         }
                     }
@@ -707,14 +707,14 @@ namespace ZUGFeRD
                         if (this._Descriptor.PaymentMeans.FinancialCard != null)
                         {
                             _Writer.WriteStartElement("ram", "ApplicableTradeSettlementFinancialCard", Profile.Comfort | Profile.Extended | Profile.XRechnung);
-                            _Writer.WriteElementString("ram", "ID", _Descriptor.PaymentMeans.FinancialCard.Id);
-                            _Writer.WriteElementString("ram", "CardholderName", _Descriptor.PaymentMeans.FinancialCard.CardholderName);
+                            _Writer.WriteOptionalElementString("ram", "ID", _Descriptor.PaymentMeans.FinancialCard.Id);
+                            _Writer.WriteOptionalElementString("ram", "CardholderName", _Descriptor.PaymentMeans.FinancialCard.CardholderName);
                             _Writer.WriteEndElement(); // !ram:ApplicableTradeSettlementFinancialCard
                         }
                     }
 
                     _Writer.WriteStartElement("ram", "PayeePartyCreditorFinancialAccount");
-                    _Writer.WriteElementString("ram", "IBANID", creditorAccount.IBAN);
+                    _Writer.WriteOptionalElementString("ram", "IBANID", creditorAccount.IBAN);
                     _Writer.WriteOptionalElementString("ram", "AccountName", creditorAccount.Name, PROFILE_BASIC_COMFORT_EXTENDED_XRECHNUNG);
                     _Writer.WriteOptionalElementString("ram", "ProprietaryID", creditorAccount.ID);
                     _Writer.WriteEndElement(); // !PayeePartyCreditorFinancialAccount
@@ -739,7 +739,7 @@ namespace ZUGFeRD
                     }
 
                     _Writer.WriteStartElement("ram", "PayerPartyDebtorFinancialAccount");
-                    _Writer.WriteElementString("ram", "IBANID", debitorAccount.IBAN);
+                    _Writer.WriteOptionalElementString("ram", "IBANID", debitorAccount.IBAN);
                     _Writer.WriteOptionalElementString("ram", "ProprietaryID", debitorAccount.ID);
                     _Writer.WriteEndElement(); // !PayerPartyDebtorFinancialAccount
 
