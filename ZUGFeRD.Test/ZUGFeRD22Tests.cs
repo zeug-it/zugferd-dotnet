@@ -705,6 +705,13 @@ namespace ZUGFeRD.Test
         [DataRow("BT-151", ZUGFeRDVersion.Version23, Profile.Comfort, ZUGFeRDFormats.UBL)]
         [DataRow("BT-153", ZUGFeRDVersion.Version23, Profile.Comfort, ZUGFeRDFormats.UBL)]
         [DataRow("BT-91", ZUGFeRDVersion.Version23, Profile.XRechnung, ZUGFeRDFormats.UBL)] // BR-DE-31
+        [DataRow("BT-1", ZUGFeRDVersion.Version20, Profile.Minimum, ZUGFeRDFormats.CII)]
+        [DataRow("BT-112", ZUGFeRDVersion.Version20, Profile.Minimum, ZUGFeRDFormats.CII)]
+        [DataRow("BT-59", ZUGFeRDVersion.Version20, Profile.BasicWL, ZUGFeRDFormats.CII)]
+        [DataRow("BT-91", ZUGFeRDVersion.Version20, Profile.BasicWL, ZUGFeRDFormats.CII)]
+        [DataRow("BT-126", ZUGFeRDVersion.Version20, Profile.Basic, ZUGFeRDFormats.CII)]
+        [DataRow("BT-151", ZUGFeRDVersion.Version20, Profile.Comfort, ZUGFeRDFormats.CII)]
+        [DataRow("BT-153", ZUGFeRDVersion.Version20, Profile.Extended, ZUGFeRDFormats.CII)]
         public void TestMissingMandatoryValueThrows(string businessTerm, ZUGFeRDVersion version, Profile profile, ZUGFeRDFormats format)
         {
             InvoiceDescriptor desc = _InvoiceProvider.CreateInvoice();
@@ -728,6 +735,11 @@ namespace ZUGFeRD.Test
         /// </summary>
         [TestMethod]
         [DataRow("BT-91", ZUGFeRDVersion.Version23, Profile.Comfort, ZUGFeRDFormats.UBL)] // 0..1 in EN 16931
+        [DataRow("BT-59", ZUGFeRDVersion.Version20, Profile.Minimum, ZUGFeRDFormats.CII)]
+        [DataRow("BT-91", ZUGFeRDVersion.Version20, Profile.Minimum, ZUGFeRDFormats.CII)]
+        [DataRow("BT-126", ZUGFeRDVersion.Version20, Profile.BasicWL, ZUGFeRDFormats.CII)]
+        [DataRow("BT-151", ZUGFeRDVersion.Version20, Profile.BasicWL, ZUGFeRDFormats.CII)]
+        [DataRow("BT-153", ZUGFeRDVersion.Version20, Profile.BasicWL, ZUGFeRDFormats.CII)]
         public void TestMissingOptionalValueDoesNotThrow(string businessTerm, ZUGFeRDVersion version, Profile profile, ZUGFeRDFormats format)
         {
             InvoiceDescriptor desc = _InvoiceProvider.CreateInvoice();
@@ -758,7 +770,7 @@ namespace ZUGFeRD.Test
 
         /// <summary>
         /// Optional values without content are left out instead of written as empty tags (issue 20).
-        /// BT-91 is mandatory in the CII 2.3 writer (see above), so only the other writers get a debtor account without IBAN.
+        /// BT-91 is mandatory in the CII 2.0 and 2.3 writers (see above), so only the other writers get a debtor account without IBAN.
         /// </summary>
         [TestMethod]
         [DataRow(ZUGFeRDVersion.Version1, ZUGFeRDFormats.CII)]
@@ -774,7 +786,7 @@ namespace ZUGFeRD.Test
             desc.PaymentMeans = new PaymentMeans { TypeCode = PaymentMeansTypeCodes.SEPACreditTransfer, FinancialCard = new FinancialCard() };
             desc.CreditorBankAccounts.Clear();
             desc.AddCreditorFinancialAccount(iban: null, bic: null, id: "12345678");
-            if ((version != ZUGFeRDVersion.Version23) || (format == ZUGFeRDFormats.UBL))
+            if ((version == ZUGFeRDVersion.Version1) || (format == ZUGFeRDFormats.UBL))
             {
                 desc.AddDebitorFinancialAccount(null, null);
             }

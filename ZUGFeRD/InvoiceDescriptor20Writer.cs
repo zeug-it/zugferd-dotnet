@@ -76,6 +76,7 @@ namespace ZUGFeRD
             long streamPosition = stream.CanSeek ? stream.Position : 0;
 
             this._Descriptor = descriptor;
+            _validateMandatoryData();
             this._Writer = new ProfileAwareXmlTextWriter(stream, descriptor.Profile, options?.AutomaticallyCleanInvalidCharacters ?? false);
             this._Writer.SetNamespaces(_Namespaces);
 
@@ -993,6 +994,39 @@ namespace ZUGFeRD
                 stream.Seek(streamPosition, SeekOrigin.Begin);
             }
         } // !Save()
+
+
+        /// <summary>
+        /// Rejects missing values for elements that the ZUGFeRD 2.0 XSD or Schematron requires, before anything is written.
+        /// </summary>
+        private void _validateMandatoryData()
+        {
+            _RequireInvoiceNo(this._Descriptor);
+            _RequireGrandTotalAmount(this._Descriptor);
+
+            if (this._Descriptor.Profile != Profile.Minimum) // Minimum has neither payee nor payment means
+            {
+                _RequirePayeeName(this._Descriptor);
+                _RequireDebitedAccountIdentifier(this._Descriptor.GetDebitorFinancialAccounts());
+            }
+
+            if (this._Descriptor.Profile.In(Profile.Basic, Profile.Comfort, Profile.Extended)) // the other profiles have no lines
+            {
+                foreach (TradeLineItem tradeLineItem in this._Descriptor.GetTradeLineItems())
+                {
+                    bool isCommentItem = _IsCommentItem(tradeLineItem); // written with default item name and tax type
+                    _RequireLineID(tradeLineItem);
+                    if (!isCommentItem)
+                    {
+                        _RequireItemName(tradeLineItem);
+                    }
+                    if (!isCommentItem || !tradeLineItem.TaxCategoryCode.HasValue)
+                    {
+                        _RequireLineTax(tradeLineItem);
+                    }
+                }
+            }
+        } // !_validateMandatoryData()
 
 
         private void _WriteSpecifiedTradeAllowanceCharge(ProfileAwareXmlTextWriter writer, AbstractTradeAllowanceCharge tradeAllowanceCharge)
