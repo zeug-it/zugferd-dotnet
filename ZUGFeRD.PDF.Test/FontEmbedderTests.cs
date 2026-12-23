@@ -160,6 +160,87 @@ public class FontEmbedderTests
 
 
     [TestMethod]
+    [DataRow("/Contents")]
+    [DataRow("/Pattern")]
+    [DataRow("shared dictionary")] // one dictionary as /XObject and /Pattern
+    public void TextInAStreamThatPretendsToBeAnImageCountsAsUse(string usage)
+    {
+        using var document = PdfReader.Open(_CreatePdf("TrueType", "NoSuchFont", hasDescriptor: true, content: "0 0 10 10 re f"), PdfDocumentOpenMode.Modify);
+        PdfDictionary stream = _AddStream(document, "BT /F0 12 Tf (Rechnung) Tj ET");
+        stream.Elements.SetName("/Subtype", "/Image");
+        PdfDictionary resources = document.Pages[0].Resources;
+        _AddResource(document, resources, "/XObject", stream); // the same stream may be listed as image, too
+        if (usage == "/Contents")
+        {
+            document.Pages[0].Elements["/Contents"] = stream.Reference!;
+        }
+        else if (usage == "/Pattern")
+        {
+            _AddResource(document, resources, "/Pattern", stream);
+        }
+        else
+        {
+            PdfDictionary shared = resources.Elements.GetDictionary("/XObject")!;
+            document.Internals.AddObject(shared);
+            resources.Elements["/XObject"] = shared.Reference!;
+            resources.Elements["/Pattern"] = shared.Reference!;
+        }
+
+        Assert.IsEmpty(FontEmbedder.FindUnusedFonts(document, TimeSpan.FromMinutes(1)));
+    }
+
+
+    [TestMethod]
+    public void ImagesAndFontProgramsAreNotScanned()
+    {
+        using var document = PdfReader.Open(_CreatePdf("TrueType", "NoSuchFont", hasDescriptor: true, content: "0 0 10 10 re f"), PdfDocumentOpenMode.Modify);
+        string tooLarge = new string(' ', 20 * 1024 * 1024 + 1);
+        PdfDictionary image = _AddStream(document, tooLarge);
+        image.Elements.SetName("/Subtype", "/Image");
+        PdfDictionary mask = _AddStream(document, tooLarge);
+        mask.Elements.SetName("/Subtype", "/Image");
+        image.Elements["/SMask"] = mask.Reference!;
+        _AddResource(document, document.Pages[0].Resources, "/XObject", image);
+        var descriptor = new PdfDictionary(document);
+        descriptor.Elements.SetName("/Type", "/FontDescriptor");
+        descriptor.Elements["/FontFile2"] = _AddStream(document, tooLarge).Reference!;
+        document.Internals.AddObject(descriptor);
+
+        Assert.HasCount(1, FontEmbedder.FindUnusedFonts(document, TimeSpan.FromMinutes(1)));
+    }
+
+
+    [TestMethod]
+    public void ADescendantFontThatIsNotInAnArrayCountsAsUsed()
+    {
+        using var document = PdfReader.Open(_CreatePdf("Type0", "ArialMT", hasDescriptor: true), PdfDocumentOpenMode.Modify);
+        PdfDictionary font = _GetFont(document.Pages[0].Resources);
+        font.Elements["/DescendantFonts"] = font.Elements.GetArray("/DescendantFonts")!.Elements[0];
+
+        Assert.HasCount(1, FontEmbedder.EmbedMissingFonts(document, () => Array.Empty<InstalledFont>()));
+    }
+
+
+    [TestMethod]
+    public void TheTimeLimitAppliesToStreamsWithoutNames()
+    {
+        using var document = PdfReader.Open(_CreatePdf("TrueType", "NoSuchFont", hasDescriptor: true, content: "0 0 10 10 re f"), PdfDocumentOpenMode.Modify);
+        int checks = 0;
+
+        FontEmbedder.FindUsedNames(document, new HashSet<string> { "/F0" }, new HashSet<PdfItem>(), () => checks++);
+        int checksBefore = checks;
+        for (int i = 0; i < 100; i++)
+        {
+            _AddStream(document, "");
+        }
+        checks = 0;
+        FontEmbedder.FindUsedNames(document, new HashSet<string> { "/F0" }, new HashSet<PdfItem>(), () => checks++);
+
+        Assert.IsGreaterThanOrEqualTo(checksBefore + 100, checks);
+    }
+
+
+    [TestMethod]
     public void ReportsAFontSelectedByTheGraphicsState()
     {
         using var document = PdfReader.Open(_CreatePdf("TrueType", "NoSuchFont", hasDescriptor: true, content: "/G0 gs BT (Rechnung) Tj ET"), PdfDocumentOpenMode.Modify);
@@ -271,6 +352,23 @@ public class FontEmbedderTests
     public void CandidateNamesKeepTheStyle(string baseFont, string expected)
     {
         CollectionAssert.Contains(FontEmbedder.GetCandidateNames(baseFont).ToList(), expected);
+    }
+
+
+    private static PdfDictionary _AddStream(PdfDocument document, string content)
+    {
+        var stream = new PdfDictionary(document);
+        stream.CreateStream(Encoding.ASCII.GetBytes(content));
+        document.Internals.AddObject(stream);
+        return stream;
+    }
+
+
+    private static void _AddResource(PdfDocument document, PdfDictionary resources, string category, PdfDictionary resource)
+    {
+        var entries = new PdfDictionary(document);
+        entries.Elements["/R0"] = resource.Reference!;
+        resources.Elements[category] = entries;
     }
 
 

@@ -314,7 +314,7 @@ namespace ZUGFeRD.PDF
                 }
             }
 
-            HashSet<string> usedNames = _FindUsedNames(document, new HashSet<string>(namedFonts.Select(font => font.Key), StringComparer.Ordinal), checkTime);
+            HashSet<string> usedNames = FindUsedNames(document, new HashSet<string>(namedFonts.Select(font => font.Key), StringComparer.Ordinal), _FindStreamsWithoutText(document, checkTime), checkTime);
             // names with escapes or non-ASCII characters may be decoded differently here and in the content
             usedFonts.UnionWith(namedFonts.Where(font => usedNames.Contains(font.Key) || font.Key.Any(c => c > 126 || c == '#')).Select(font => font.Value));
 
@@ -322,9 +322,14 @@ namespace ZUGFeRD.PDF
             foreach (PdfDictionary font in result.ToList())
             {
                 checkTime();
-                if (_Resolve(font.Elements["/DescendantFonts"]) is PdfArray descendants && visited.Add(descendants))
+                PdfItem descendants = _Resolve(font.Elements["/DescendantFonts"]);
+                if (descendants is PdfArray array && visited.Add(array))
                 {
-                    result.UnionWith(descendants.Elements.Select(_Resolve).OfType<PdfDictionary>());
+                    result.UnionWith(array.Elements.Select(_Resolve).OfType<PdfDictionary>());
+                }
+                else if (descendants is PdfDictionary descendant) // invalid, but viewers and validators accept it
+                {
+                    result.Add(descendant);
                 }
             }
             return result;
@@ -332,15 +337,16 @@ namespace ZUGFeRD.PDF
 
 
         /// <summary>
-        /// Returns those of the given names that occur in a stream of the document.
+        /// Returns those of the given names that occur in a stream of the document, except in the skipped streams.
         /// </summary>
-        private static HashSet<string> _FindUsedNames(PdfDocument document, HashSet<string> names, Action checkTime)
+        internal static HashSet<string> FindUsedNames(PdfDocument document, HashSet<string> names, HashSet<PdfItem> skippedStreams, Action checkTime)
         {
             var usedNames = new HashSet<string>(StringComparer.Ordinal);
             int maxLength = names.Select(name => name.Length).DefaultIfEmpty().Max();
             int remaining = MaxScannedContentSize;
-            foreach (PdfDictionary dictionary in _FindDictionaries(document).Where(item => item.Stream != null && item.Elements.GetName("/Subtype") != "/Image"))
+            foreach (PdfDictionary dictionary in _FindDictionaries(document).Where(item => item.Stream != null && !skippedStreams.Contains(item)))
             {
+                checkTime();
                 byte[] content = InvoiceDescriptorPdfLoader.DecodeBounded(dictionary, remaining);
                 remaining -= content.Length;
                 for (int i = 0; i < content.Length; i++)
@@ -359,7 +365,50 @@ namespace ZUGFeRD.PDF
                 }
             }
             return usedNames;
-        } // !_FindUsedNames()
+        } // !FindUsedNames()
+
+
+        /// <summary>
+        /// Finds the streams that are referenced only as image, image mask or font program. The /Subtype alone proves
+        /// nothing: viewers ignore it in page contents and patterns.
+        /// </summary>
+        private static HashSet<PdfItem> _FindStreamsWithoutText(PdfDocument document, Action checkTime)
+        {
+            var xObjectResources = new HashSet<PdfItem>(_FindDictionaries(document).Select(dictionary => _Resolve(dictionary.Elements["/XObject"])).OfType<PdfDictionary>());
+            // the same object may serve as pattern or glyph dictionary, whose streams contain text
+            xObjectResources.ExceptWith(_FindDictionaries(document).SelectMany(dictionary => new[] { _Resolve(dictionary.Elements["/Pattern"]), _Resolve(dictionary.Elements["/CharProcs"]) }));
+            var withoutText = new HashSet<PdfItem>();
+            var others = new HashSet<PdfItem>();
+            foreach (PdfItem item in _FindContainers(document))
+            {
+                checkTime();
+                if (item is PdfArray array)
+                {
+                    others.UnionWith(array.Elements.OfType<PdfReference>().Select(_Resolve));
+                }
+                else if (item is PdfDictionary dictionary)
+                {
+                    bool isFontDescriptor = dictionary.Elements.GetName("/Type") == "/FontDescriptor";
+                    bool isImage = _IsImage(dictionary);
+                    bool isXObjectResource = xObjectResources.Contains(dictionary);
+                    foreach (var element in dictionary.Elements.Where(element => element.Value is PdfReference))
+                    {
+                        PdfItem target = _Resolve(element.Value);
+                        bool isFontProgram = isFontDescriptor && (element.Key == "/FontFile" || element.Key == "/FontFile2" || element.Key == "/FontFile3");
+                        bool isUsedAsImage = _IsImage(target) && (isXObjectResource || (isImage && (element.Key == "/SMask" || element.Key == "/Mask")));
+                        (isFontProgram || isUsedAsImage ? withoutText : others).Add(target);
+                    }
+                }
+            }
+            withoutText.ExceptWith(others);
+            return withoutText;
+        } // !_FindStreamsWithoutText()
+
+
+        private static bool _IsImage(PdfItem item)
+        {
+            return item is PdfDictionary dictionary && dictionary.Elements.GetName("/Subtype") == "/Image";
+        } // !_IsImage()
 
 
         private static PdfItem _Resolve(PdfItem item)
@@ -379,6 +428,15 @@ namespace ZUGFeRD.PDF
 
         private static IEnumerable<PdfDictionary> _FindDictionaries(PdfDocument document)
         {
+            return _FindContainers(document).OfType<PdfDictionary>();
+        } // !_FindDictionaries()
+
+
+        /// <summary>
+        /// Finds all arrays and dictionaries.
+        /// </summary>
+        private static IEnumerable<PdfItem> _FindContainers(PdfDocument document)
+        {
             // direct objects are only reachable through the indirect object that contains them
             var items = new Stack<PdfItem>(document.Internals.GetAllObjects());
             while (items.Count > 0)
@@ -386,6 +444,8 @@ namespace ZUGFeRD.PDF
                 PdfItem item = items.Pop();
                 if (item is PdfArray array)
                 {
+                    yield return array;
+
                     foreach (PdfItem element in array.Elements.Where(element => !(element is PdfReference)))
                     {
                         items.Push(element);
@@ -401,7 +461,7 @@ namespace ZUGFeRD.PDF
                     }
                 }
             }
-        } // !_FindDictionaries()
+        } // !_FindContainers()
 
 
         private static InstalledFont _FindInstalledFont(IEnumerable<InstalledFont> installedFonts, string baseFont)
