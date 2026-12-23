@@ -264,3 +264,10 @@ await InvoicePdfProcessor.SaveToPdfAsync("zugferd-invoice.pdf", ZUGFeRDVersion.V
 InvoicePdfProcessor.SaveToPdf("zugferd-invoice.pdf", ZUGFeRDVersion.Version23, Profile.Comfort, ZUGFeRDFormats.CII, "input-invoice.pdf", descriptor);
 ```
 
+PDF/A requires every font to be embedded. `SaveToPdf` embeds missing fonts from the fonts installed on the machine:
+
+- Type1 (including the standard 14 fonts such as Helvetica) and TrueType fonts with `WinAnsiEncoding` get a subset with the WinAnsi characters. TrueType fonts with another encoding, and fonts whose licence forbids subsetting, get the whole font file.
+- The style always matches; a missing bold font is not replaced by the regular one. Helvetica/Arial, Times/Times New Roman and Courier/Courier New may be replaced by each other or by the metric-compatible Liberation fonts (Debian/Ubuntu: `apt-get install fonts-liberation`).
+- Not supported: composite (Type0) fonts, `Symbol` and `ZapfDingbats`, fonts with CFF outlines, font collections (`.ttc`), and fonts whose licence forbids embedding.
+
+If a font cannot be embedded, the file is still written, but without the PDF/A identification in its metadata, and a `System.Diagnostics.Trace` warning names the font and the reason. Embed all fonts in the source PDF to avoid this.

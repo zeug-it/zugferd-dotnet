@@ -55,12 +55,12 @@ jobs:
           echo "PACKAGE_VERSION=$version" >> "$GITHUB_ENV"
 
       # Only the published libraries and their tests; the .slnx also holds demos the packages do not need.
-      # The two font tests need Arial, which the Linux runner lacks (issue #53); .NET CI runs them on Windows.
       - name: Test
         run: |
+          # the font tests need Arial or the metric-compatible Liberation fonts
+          sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends fonts-liberation
           dotnet test ZUGFeRD.Test/ZUGFeRD.Test.csproj -c Release -p:Version="$PACKAGE_VERSION"
-          dotnet test ZUGFeRD.PDF.Test/ZUGFeRD.PDF.Test.csproj -c Release -p:Version="$PACKAGE_VERSION" \
-            --filter "Name!=BasicSaveFileAndEmbedFonts&Name!=VeraPdfLikeFontEmbeddingTest"
+          dotnet test ZUGFeRD.PDF.Test/ZUGFeRD.PDF.Test.csproj -c Release -p:Version="$PACKAGE_VERSION"
           dotnet test ZUGFeRD.Validation.Test/ZUGFeRD.Validation.Test.csproj -c Release -p:Version="$PACKAGE_VERSION"
 
       # All packages share one version; PDF and Validation declare a dependency on this core version (>=).
