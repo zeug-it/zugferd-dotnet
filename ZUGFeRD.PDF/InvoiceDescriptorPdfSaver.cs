@@ -34,8 +34,6 @@ namespace ZUGFeRD.PDF
 {
     internal class InvoiceDescriptorPdfSaver
     {
-        private const int MaxLoggedFonts = 20;
-
         internal static async Task SaveAsync(Stream targetStream, ZUGFeRDVersion version, Profile profile, ZUGFeRDFormats format, Stream pdfSourceStream, InvoiceDescriptor descriptor)
         {
             if (pdfSourceStream == null)
@@ -165,8 +163,9 @@ namespace ZUGFeRD.PDF
             IReadOnlyList<string> missingFonts = FontEmbedder.EmbedMissingFonts(outputDocument, FontInfoProvider.GetInstalledFonts);
             if (missingFonts.Count > 0)
             {
-                Trace.TraceWarning("The PDF is not PDF/A conformant, fonts could not be embedded: " + string.Join("; ", missingFonts.Take(MaxLoggedFonts)) +
-                    (missingFonts.Count > MaxLoggedFonts ? $"; and {missingFonts.Count - MaxLoggedFonts} more" : ""));
+                const int maxLoggedFonts = 20;
+                Trace.TraceWarning("The PDF is not PDF/A conformant, fonts could not be embedded: " + string.Join("; ", missingFonts.Take(maxLoggedFonts)) +
+                    (missingFonts.Count > maxLoggedFonts ? $"; and {missingFonts.Count - maxLoggedFonts} more" : ""));
             }
 
             string xmlChecksum = string.Empty;
