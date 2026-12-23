@@ -21,6 +21,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using PdfSharp.Pdf;
 
 namespace ZUGFeRD.PDF.Test
 {
@@ -35,5 +36,22 @@ namespace ZUGFeRD.PDF.Test
 
             return path.Replace('\\', System.IO.Path.DirectorySeparatorChar);
         } // !_makeSurePathIsCrossPlatformCompatible()
+
+
+        /// <summary>
+        /// A one-page PDF that cannot be opened without its user password.
+        /// </summary>
+        protected static MemoryStream _CreatePdfWithUserPassword()
+        {
+            MemoryStream stream = new MemoryStream();
+            using (PdfDocument document = new PdfDocument())
+            {
+                document.AddPage();
+                document.SecuritySettings.UserPassword = "secret";
+                document.Save(stream, false);
+            }
+            stream.Position = 0;
+            return stream;
+        } // !_CreatePdfWithUserPassword()
     }
 }

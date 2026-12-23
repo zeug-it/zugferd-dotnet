@@ -63,7 +63,7 @@ namespace ZUGFeRD.PDF.Test
 
 
         [TestMethod]
-        public async Task BasicLoadPdfFileWithPassword()
+        public async Task LoadPdfWithOwnerPasswordIsRejected()
         {
             string path = @"..\..\..\..\ZUGFeRD.PDF.Test\PDFWithPassword.pdf";
             path = _makeSurePathIsCrossPlatformCompatible(path);
@@ -72,7 +72,18 @@ namespace ZUGFeRD.PDF.Test
             var ex = await Assert.ThrowsExactlyAsync<NotSupportedException>(async () => await InvoicePdfProcessor.LoadFromPdfAsync(path));
 
             Assert.AreEqual("Encrypted PDFs are not supported.", ex.Message);
-        } // BasicLoadPdfFileWithPassword()
+        } // !LoadPdfWithOwnerPasswordIsRejected()
+
+
+        [TestMethod]
+        public void LoadPdfWithUserPasswordIsRejected()
+        {
+            using MemoryStream pdf = _CreatePdfWithUserPassword();
+
+            var ex = Assert.ThrowsExactly<NotSupportedException>(() => InvoicePdfProcessor.LoadFromPdf(pdf));
+
+            Assert.AreEqual("Encrypted PDFs are not supported.", ex.Message);
+        } // !LoadPdfWithUserPasswordIsRejected()
 
 
         [TestMethod]
