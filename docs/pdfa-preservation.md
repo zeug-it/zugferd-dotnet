@@ -2,8 +2,8 @@
 
 `InvoicePdfProcessor.SaveToPdfA3Async` is an opt-in preservation API for
 `Version252`, CII, and the Minimum, BasicWL, Basic, Comfort, Extended and current
-XRechnung profiles. Older `SaveToPdf` / `SaveToPdfAsync` behavior is unchanged;
-those methods continue to reject Version252.
+XRechnung profiles. The older `SaveToPdf` / `SaveToPdfAsync` methods reject
+Version252, and they reject UBL with an `ArgumentException`.
 
 The source must already pass independent PDF/A-3b validation. This API opens it
 in PDFsharp-extended Modify mode, preserving its pages and embedded fonts rather
