@@ -272,4 +272,4 @@ PDF/A requires every font to be embedded. `SaveToPdf` embeds missing fonts from 
 - The style always matches; a missing bold font is not replaced by the regular one. Helvetica/Arial, Times/Times New Roman and Courier/Courier New may be replaced by each other or by the metric-compatible Liberation fonts (Debian/Ubuntu: `apt-get install fonts-liberation`).
 - Not supported: composite (Type0) fonts, `Symbol` and `ZapfDingbats`, fonts with CFF outlines, font collections (`.ttc`), and fonts whose licence forbids embedding.
 
-If a font cannot be embedded, the file is still written, but without the PDF/A identification in its metadata, and a `System.Diagnostics.Trace` warning names the font and the reason. Embed all fonts in the source PDF to avoid this.
+If a used font cannot be embedded, `SaveToPdf` throws a `SaveFailedException` that names the font and the reason, and writes nothing. Embed all fonts in the source PDF to avoid this, or install the missing fonts; typical Linux container images contain none. Fonts that are only listed in the PDF but not used are ignored, because PDF/A does not require them.

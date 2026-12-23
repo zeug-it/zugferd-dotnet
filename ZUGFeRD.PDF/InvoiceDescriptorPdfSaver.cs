@@ -18,7 +18,6 @@
  */
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -26,7 +25,6 @@ using System.Reflection;
 using System.Resources;
 using System.Security.Cryptography;
 using System.Text;
-using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Xml.Linq;
 using PdfSharp.Pdf;
@@ -76,7 +74,7 @@ namespace ZUGFeRD.PDF
             {
                 outputDocumentBytes = _CreateFacturXBytes(pdfSourceStream, xmlSourceStream, version, profile, invoiceFilename, documentTitle, documentDescription);
             }
-            catch (Exception ex)
+            catch (Exception ex) when (!(ex is SaveFailedException))
             {
                 throw new SaveFailedException(ex);
             }
@@ -176,9 +174,10 @@ namespace ZUGFeRD.PDF
             IReadOnlyList<string> missingFonts = FontEmbedder.EmbedMissingFonts(outputDocument, FontInfoProvider.GetInstalledFonts);
             if (missingFonts.Count > 0)
             {
-                const int maxLoggedFonts = 20;
-                Trace.TraceWarning("The PDF is not PDF/A conformant, fonts could not be embedded: " + string.Join("; ", missingFonts.Take(maxLoggedFonts)) +
-                    (missingFonts.Count > maxLoggedFonts ? $"; and {missingFonts.Count - maxLoggedFonts} more" : ""));
+                const int maxListedFonts = 20;
+                throw new SaveFailedException("PDF/A requires embedded fonts. Embed them in the source PDF or install them on this machine. Fonts that could not be embedded: " +
+                    string.Join("; ", missingFonts.Take(maxListedFonts)) +
+                    (missingFonts.Count > maxListedFonts ? $"; and {missingFonts.Count - maxListedFonts} more" : ""), null);
             }
 
             string xmlChecksum = string.Empty;
@@ -294,7 +293,7 @@ namespace ZUGFeRD.PDF
 
             PdfDictionary metadataDictionary = new PdfDictionary();
 
-            metadataDictionary.CreateStream(missingFonts.Count == 0 ? metadataBytes : _RemovePdfAIdentification(metadataBytes));
+            metadataDictionary.CreateStream(metadataBytes);
         //    metadataDictionary.Elements.Add("/Filter", new PdfName("/FlateDecode"));
             metadataDictionary.Elements.Add("/Subtype", new PdfName("/XML"));
             metadataDictionary.Elements.Add("/Type", new PdfName("/Metadata"));
@@ -342,16 +341,6 @@ namespace ZUGFeRD.PDF
             memoryStream.Seek(0, SeekOrigin.Begin);
             return memoryStream.ToArray();
         } // !_CreateFacturXBytes()
-
-
-        /// <summary>
-        /// Removes the PDF/A identification from the XMP metadata, so a file with missing fonts does not claim conformance.
-        /// </summary>
-        private static byte[] _RemovePdfAIdentification(byte[] metadata)
-        {
-            return Encoding.UTF8.GetBytes(Regex.Replace(Encoding.UTF8.GetString(metadata),
-                "<rdf:Description xmlns:pdfaid=.*?</rdf:Description>", "", RegexOptions.Singleline, TimeSpan.FromSeconds(1)));
-        } // !_RemovePdfAIdentification()
 
 
         private static string _DetermineFilenameBasedOnVersionAndProfile(ZUGFeRDVersion version, Profile profile)

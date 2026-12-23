@@ -77,7 +77,7 @@ namespace ZUGFeRD.PDF
                 {
                     if (pdf[i] == '/')
                     {
-                        _CheckName(_ReadName(pdf, i + 1));
+                        _CheckName(ReadName(pdf, i + 1, 16)); // enough for the names checked here
                     }
                     else if (_IsStreamKeyword(pdf, i, out int dataStart) &&
                              pdf.Length - dataStart >= 2 && IsZlibHeader(pdf[dataStart], pdf[dataStart + 1]))
@@ -180,13 +180,13 @@ namespace ZUGFeRD.PDF
 
 
         /// <summary>
-        /// Returns the name starting at offset with #xx escapes decoded, at most 16 characters (enough for the names checked here).
+        /// Returns the name starting at offset with #xx escapes decoded. Reading stops after maxLength + 1 characters.
         /// </summary>
-        private static string _ReadName(byte[] pdf, int offset)
+        internal static string ReadName(byte[] pdf, int offset, int maxLength)
         {
             var name = new StringBuilder();
             int i = offset;
-            while (i < pdf.Length && _IsRegular(pdf[i]) && name.Length <= 16)
+            while (i < pdf.Length && _IsRegular(pdf[i]) && name.Length <= maxLength)
             {
                 if (pdf[i] == '#' && i + 2 < pdf.Length && _HexValue(pdf[i + 1]) >= 0 && _HexValue(pdf[i + 2]) >= 0)
                 {
@@ -200,7 +200,7 @@ namespace ZUGFeRD.PDF
                 }
             }
             return name.ToString();
-        } // !_ReadName()
+        } // !ReadName()
 
 
         private static bool _IsStreamKeyword(byte[] pdf, int i, out int dataStart)
