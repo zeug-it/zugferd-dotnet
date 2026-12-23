@@ -1,0 +1,260 @@
+/*
+ * Licensed to the Apache Software Foundation (ASF) under one
+ * or more contributor license agreements.  See the NOTICE file
+ * distributed with this work for additional information
+ * regarding copyright ownership.  The ASF licenses this file
+ * to you under the Apache License, Version 2.0 (the
+ * "License"); you may not use this file except in compliance
+ * with the License.  You may obtain a copy of the License at
+ *
+ *   http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing,
+ * software distributed under the License is distributed on an
+ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ * KIND, either express or implied.  See the License for the
+ * specific language governing permissions and limitations
+ * under the License.
+ */
+using System.Diagnostics;
+using System.Text;
+using PdfSharp.Pdf;
+using PdfSharp.Pdf.Advanced;
+using PdfSharp.Pdf.IO;
+
+namespace ZUGFeRD.PDF.Test;
+
+/// <summary>
+/// Needs Arial, Times New Roman and Courier New, or the metric-compatible Liberation fonts (Debian/Ubuntu: fonts-liberation).
+/// </summary>
+[TestClass]
+public class FontEmbedderTests
+{
+    [TestMethod]
+    [DataRow("Type1", "Helvetica", false, "Arial", "LiberationSans")] // standard 14 font
+    [DataRow("Type1", "Helvetica-BoldOblique", false, "Arial Bold Italic", "LiberationSans-BoldItalic")]
+    [DataRow("Type1", "Arial-BoldMT", true, "Arial Bold", "LiberationSans-Bold")]
+    [DataRow("TrueType", "Times-Roman", true, "Times New Roman", "LiberationSerif")]
+    [DataRow("TrueType", "Arial,Bold", true, "Arial Bold", "LiberationSans-Bold")]
+    [DataRow("TrueType", "ABCDEF+CourierNewPS-ItalicMT", true, "Courier New Italic", "LiberationMono-Italic")]
+    public async Task EmbedsTheMatchingStyleAsSubset(string subtype, string baseFont, bool hasDescriptor, string microsoftFont, string liberationFont)
+    {
+        byte[] output = await _SaveAsync(_CreatePdf(subtype, baseFont, hasDescriptor));
+
+        using var document = PdfReader.Open(new MemoryStream(output), PdfDocumentOpenMode.Import);
+        PdfDictionary font = _GetFont(document.Pages[0].Resources);
+        PdfDictionary program = font.Elements.GetDictionary("/FontDescriptor")!.Elements.GetDictionary("/FontFile2")!;
+        InstalledFont installed = FontInfoProvider.GetInstalledFonts().First(candidate => !candidate.IsCollection &&
+            (candidate.FamilyName == microsoftFont || Path.GetFileNameWithoutExtension(candidate.FilePath).StartsWith(liberationFont + "-Regular") || Path.GetFileNameWithoutExtension(candidate.FilePath) == liberationFont));
+        // the bold and italic files differ from the regular one in their widths or in the head table
+        Assert.AreEqual(_ReadMacStyle(File.ReadAllBytes(installed.FilePath)), _ReadMacStyle(program.Stream.UnfilteredValue));
+        Assert.IsTrue(program.Stream.UnfilteredValue.Length < new FileInfo(installed.FilePath).Length / 2, "The font is not a subset.");
+
+        StringAssert.Contains(Encoding.Latin1.GetString(output), "<pdfaid:part>3</pdfaid:part>");
+        await _AssertPdfA3Async(output);
+    }
+
+
+    [TestMethod]
+    public async Task EmbedsAFontUsedOnlyInsideAFormXObject()
+    {
+        byte[] output = await _SaveAsync(_CreatePdf("Type1", "Helvetica", hasDescriptor: false, insideForm: true));
+
+        using var document = PdfReader.Open(new MemoryStream(output), PdfDocumentOpenMode.Import);
+        PdfDictionary form = document.Pages[0].Resources.Elements.GetDictionary("/XObject")!.Elements.GetDictionary("/X0")!;
+        Assert.IsTrue(_GetFont(form.Elements.GetDictionary("/Resources")!).Elements.GetDictionary("/FontDescriptor")!.Elements.ContainsKey("/FontFile2"));
+        await _AssertPdfA3Async(output);
+    }
+
+
+    [TestMethod]
+    [DataRow("Type0", "ArialMT")] // glyph numbers of an unknown font version
+    [DataRow("Type1", "ZapfDingbats")]
+    [DataRow("TrueType", "NoSuchFont-Bold")]
+    public async Task ReportsAFontThatCannotBeEmbeddedAndDoesNotClaimPdfA(string subtype, string baseFont)
+    {
+        using var diagnostics = new StringWriter();
+        using var listener = new TextWriterTraceListener(diagnostics);
+        Trace.Listeners.Add(listener);
+        byte[] output;
+        try
+        {
+            output = await _SaveAsync(_CreatePdf(subtype, baseFont, hasDescriptor: true));
+        }
+        finally
+        {
+            Trace.Listeners.Remove(listener);
+        }
+
+        StringAssert.Contains(diagnostics.ToString(), $"'{baseFont}'");
+        Assert.IsFalse(Encoding.Latin1.GetString(output).Contains("pdfaid", StringComparison.Ordinal));
+        Assert.AreEqual("471102", InvoicePdfProcessor.LoadFromPdf(new MemoryStream(output)).InvoiceNo);
+    }
+
+
+    [TestMethod]
+    public void OtherEncodingsAndFontsThatForbidSubsettingGetTheWholeFile()
+    {
+        InstalledFont arial = _FindArial();
+        long fileSize = new FileInfo(arial.FilePath).Length;
+        foreach (var (encoding, isSubsettable) in new[] { ("MacRomanEncoding", true), ("WinAnsiEncoding", false) })
+        {
+            using var document = PdfReader.Open(_CreatePdf("TrueType", "ArialMT", hasDescriptor: true, encoding: encoding), PdfDocumentOpenMode.Modify);
+            var installed = new InstalledFont("Arial", arial.FilePath, isCollection: false, isEmbeddable: true, isSubsettable: isSubsettable);
+
+            Assert.IsEmpty(FontEmbedder.EmbedMissingFonts(document, () => new[] { installed }));
+
+            PdfDictionary font = _GetFont(document.Pages[0].Resources);
+            Assert.AreEqual("/" + encoding, font.Elements.GetName("/Encoding"));
+            Assert.AreEqual(fileSize, font.Elements.GetDictionary("/FontDescriptor")!.Elements.GetDictionary("/FontFile2")!.Stream.UnfilteredValue.Length);
+        }
+    }
+
+
+    [TestMethod]
+    public void RestrictedFontsAreReportedAndNotEmbedded()
+    {
+        using var document = PdfReader.Open(_CreatePdf("TrueType", "ArialMT", hasDescriptor: true), PdfDocumentOpenMode.Modify);
+        var restricted = new InstalledFont("Arial", _FindArial().FilePath, isCollection: false, isEmbeddable: false, isSubsettable: true);
+
+        string failure = FontEmbedder.EmbedMissingFonts(document, () => new[] { restricted }).Single();
+
+        StringAssert.Contains(failure, "'ArialMT'");
+        StringAssert.Contains(failure, "fsType");
+        Assert.IsFalse(_GetFont(document.Pages[0].Resources).Elements.GetDictionary("/FontDescriptor")!.Elements.ContainsKey("/FontFile2"));
+    }
+
+
+    [TestMethod]
+    public async Task InstalledFontsAreNotRequestedWhenEveryFontIsEmbedded()
+    {
+        byte[] embedded = await _SaveAsync(_CreatePdf("Type1", "Helvetica", hasDescriptor: false));
+        using var document = PdfReader.Open(new MemoryStream(embedded), PdfDocumentOpenMode.Modify);
+
+        Assert.IsEmpty(FontEmbedder.EmbedMissingFonts(document, () => throw new InvalidOperationException("scanned")));
+    }
+
+
+    [TestMethod]
+    [DataRow("ArialMT", "arial")]
+    [DataRow("Arial-BoldMT", "arialbold")]
+    [DataRow("TimesNewRomanPS-BoldItalicMT", "timesnewromanbolditalic")]
+    [DataRow("Helvetica-Oblique", "arialitalic")]
+    [DataRow("Times-Roman", "timesnewroman")]
+    [DataRow("Courier-Bold", "couriernewbold")]
+    [DataRow("TrebuchetMS-Bold", "trebuchetmsbold")]
+    public void CandidateNamesKeepTheStyle(string baseFont, string expected)
+    {
+        CollectionAssert.Contains(FontEmbedder.GetCandidateNames(baseFont).ToList(), expected);
+    }
+
+
+    private static InstalledFont _FindArial()
+    {
+        return FontInfoProvider.GetInstalledFonts().First(font => !font.IsCollection && font.FamilyName is ("Arial" or "Liberation Sans"));
+    }
+
+
+    private static async Task<byte[]> _SaveAsync(Stream source)
+    {
+        using var target = new MemoryStream();
+        await InvoicePdfProcessor.SaveToPdfAsync(target, ZUGFeRDVersion.Version23, Profile.Comfort, ZUGFeRDFormats.CII, source, new InvoiceProvider().CreateInvoice());
+        return target.ToArray();
+    }
+
+
+    private static async Task _AssertPdfA3Async(byte[] pdf)
+    {
+        string? executable = Environment.GetEnvironmentVariable("VERAPDF_EXECUTABLE");
+        if (!string.IsNullOrEmpty(executable))
+        {
+            Assert.IsTrue(await new VeraPdfA3Verifier(executable).IsPdfA3BAsync(new MemoryStream(pdf), CancellationToken.None));
+        }
+    }
+
+
+    private static PdfDictionary _GetFont(PdfDictionary resources)
+    {
+        return resources.Elements.GetDictionary("/Font")!.Elements.GetDictionary("/F0")!;
+    }
+
+
+    private static int _ReadMacStyle(byte[] font)
+    {
+        int tableCount = (font[4] << 8) | font[5];
+        int record = Enumerable.Range(0, tableCount).Select(i => 12 + 16 * i).Single(i => Encoding.ASCII.GetString(font, i, 4) == "head");
+        int offset = (font[record + 8] << 24) | (font[record + 9] << 16) | (font[record + 10] << 8) | font[record + 11];
+        return (font[offset + 44] << 8) | font[offset + 45];
+    }
+
+
+    /// <summary>
+    /// One page with the text "Rechnung" in a font that is not embedded.
+    /// </summary>
+    private static MemoryStream _CreatePdf(string subtype, string baseFont, bool hasDescriptor, bool insideForm = false, string encoding = "WinAnsiEncoding")
+    {
+        using var document = new PdfDocument();
+        PdfPage page = document.AddPage();
+        PdfDictionary Add(PdfDictionary dictionary)
+        {
+            document.Internals.AddObject(dictionary);
+            return dictionary;
+        }
+
+        PdfDictionary font = Add(new PdfDictionary(document));
+        font.Elements.SetName("/Type", "/Font");
+        font.Elements.SetName("/Subtype", "/" + subtype);
+        font.Elements.SetName("/BaseFont", "/" + baseFont);
+        PdfDictionary describedFont = font;
+        if (subtype == "Type0")
+        {
+            font.Elements.SetName("/Encoding", "/Identity-H");
+            describedFont = Add(new PdfDictionary(document));
+            describedFont.Elements.SetName("/Type", "/Font");
+            describedFont.Elements.SetName("/Subtype", "/CIDFontType2");
+            describedFont.Elements.SetName("/BaseFont", "/" + baseFont);
+            font.Elements["/DescendantFonts"] = new PdfArray(document, describedFont.Reference!);
+        }
+        else if (baseFont != "ZapfDingbats")
+        {
+            font.Elements.SetName("/Encoding", "/" + encoding);
+        }
+        if (hasDescriptor)
+        {
+            PdfDictionary descriptor = Add(new PdfDictionary(document));
+            descriptor.Elements.SetName("/Type", "/FontDescriptor");
+            descriptor.Elements.SetName("/FontName", "/" + baseFont);
+            descriptor.Elements.SetInteger("/Flags", 32);
+            describedFont.Elements["/FontDescriptor"] = descriptor.Reference!;
+        }
+
+        var fonts = new PdfDictionary(document);
+        fonts.Elements["/F0"] = font.Reference!;
+        byte[] text = Encoding.ASCII.GetBytes("BT /F0 12 Tf 50 700 Td (Rechnung) Tj ET");
+        if (insideForm)
+        {
+            PdfDictionary form = Add(new PdfDictionary(document));
+            form.CreateStream(text);
+            form.Elements.SetName("/Type", "/XObject");
+            form.Elements.SetName("/Subtype", "/Form");
+            form.Elements["/BBox"] = new PdfLiteral("[0 0 600 850]");
+            var formResources = new PdfDictionary(document);
+            formResources.Elements["/Font"] = fonts;
+            form.Elements["/Resources"] = formResources;
+            var forms = new PdfDictionary(document);
+            forms.Elements["/X0"] = form.Reference!;
+            page.Resources.Elements["/XObject"] = forms;
+            text = Encoding.ASCII.GetBytes("/X0 Do");
+        }
+        else
+        {
+            page.Resources.Elements["/Font"] = fonts;
+        }
+        page.Contents.AppendContent().CreateStream(text);
+
+        var stream = new MemoryStream();
+        document.Save(stream, false);
+        stream.Position = 0;
+        return stream;
+    }
+}

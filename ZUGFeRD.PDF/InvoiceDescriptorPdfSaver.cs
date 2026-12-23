@@ -20,11 +20,11 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
-using System.Linq;
 using System.Reflection;
 using System.Resources;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using PdfSharp.Pdf;
 using PdfSharp.Pdf.IO;
@@ -159,6 +159,12 @@ namespace ZUGFeRD.PDF
                 outputDocument.AddPage(inputDocument.Pages[i]);
             }
 
+            IReadOnlyList<string> missingFonts = FontEmbedder.EmbedMissingFonts(outputDocument, FontInfoProvider.GetInstalledFonts);
+            if (missingFonts.Count > 0)
+            {
+                Trace.TraceWarning("The PDF is not PDF/A conformant, fonts could not be embedded: " + string.Join("; ", missingFonts));
+            }
+
             string xmlChecksum = string.Empty;
             byte[] xmlFileBytes = null;
             using (var md5 = MD5.Create())
@@ -271,7 +277,7 @@ namespace ZUGFeRD.PDF
 
             PdfDictionary metadataDictionary = new PdfDictionary();
 
-            metadataDictionary.CreateStream(metadataBytes);
+            metadataDictionary.CreateStream(missingFonts.Count == 0 ? metadataBytes : _RemovePdfAIdentification(metadataBytes));
         //    metadataDictionary.Elements.Add("/Filter", new PdfName("/FlateDecode"));
             metadataDictionary.Elements.Add("/Subtype", new PdfName("/XML"));
             metadataDictionary.Elements.Add("/Type", new PdfName("/Metadata"));
@@ -320,8 +326,6 @@ namespace ZUGFeRD.PDF
             outputDocument.Internals.Catalog.Elements.Add("/OutputIntents", outputIntentsArray);
             outputDocument.Info.Creator = "S2 Industries";
 
-            _EmbedFonts(outputDocument);
-
             MemoryStream memoryStream = new MemoryStream();
             try
             {
@@ -336,139 +340,15 @@ namespace ZUGFeRD.PDF
         } // !_CreateFacturXBytes()
 
 
-        private static void _EmbedFonts(PdfDocument pdfDocument)
-        {
-            IEnumerable<InstalledFont> installedFonts = null;
-
-            var postScriptToTrueTypeMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
-            {
-                { "Arial-BoldMT", "Arial Bold" },
-                { "ArialMT", "Arial" },
-                { "Times-Roman", "Times New Roman" },
-                { "Courier-Bold", "Courier New" }
-            };
-
-            HashSet<int> processedDescriptors = new HashSet<int>();
-
-            for (int pageIndex = 0; pageIndex < pdfDocument.PageCount; pageIndex++)
-            {
-                PdfPage page = pdfDocument.Pages[pageIndex];
-                PdfDictionary resources = page.Resources;
-                if (resources == null || !resources.Elements.ContainsKey("/Font"))
-                {
-                    continue;
-                }
-
-                PdfDictionary fonts = resources.Elements.GetDictionary("/Font");
-                foreach (var fontKey in fonts.Elements.Keys)
-                {
-                    PdfDictionary font = fonts.Elements.GetDictionary(fontKey);
-                    if (font == null)
-                    {
-                        continue;
-                    }
-
-                    PdfDictionary fontDescriptor = font.Elements.GetDictionary("/FontDescriptor");
-                    if (fontDescriptor == null)
-                    {
-                        continue;
-                    }
-
-                    // skip if font data is already embedded
-                    if (fontDescriptor.Elements.ContainsKey("/FontFile") ||
-                        fontDescriptor.Elements.ContainsKey("/FontFile2") ||
-                        fontDescriptor.Elements.ContainsKey("/FontFile3"))
-                    {
-                        continue;
-                    }
-
-                    // avoid processing the same descriptor referenced from multiple pages
-                    if (fontDescriptor.Reference != null &&
-                        !processedDescriptors.Add(fontDescriptor.Reference.ObjectNumber))
-                    {
-                        continue;
-                    }
-
-                    string baseFont = font.Elements.GetString("/BaseFont");
-                    if (String.IsNullOrWhiteSpace(baseFont))
-                    {
-                        continue;
-                    }
-
-                    baseFont = baseFont.Split('+').Last();
-                    string fontFamily = baseFont.Split(new[] { ',', '-' }, StringSplitOptions.RemoveEmptyEntries)
-                        .FirstOrDefault()?.TrimStart('/');
-                    if (String.IsNullOrWhiteSpace(fontFamily))
-                    {
-                        continue;
-                    }
-
-                    if (installedFonts == null)
-                    {
-                        // The existing embedder requires a standalone font file.
-                        installedFonts = FontInfoProvider.GetInstalledFonts().Where(candidate => !candidate.IsCollection);
-                    }
-
-                    if (!installedFonts.Any(f => f.FamilyName.Equals(fontFamily, StringComparison.OrdinalIgnoreCase)) &&
-                        postScriptToTrueTypeMap.TryGetValue(fontFamily, out string mapped))
-                    {
-                        fontFamily = mapped;
-                    }
-
-                    InstalledFont match = _FindInstalledFont(installedFonts, baseFont, fontFamily);
-                    if (match == null || !File.Exists(match.FilePath))
-                    {
-                        Debug.WriteLine("Could not find installed font file for '" + baseFont + "' (family: '" + fontFamily + "').");
-                        continue;
-                    }
-
-                    if (!match.IsEmbeddable)
-                    {
-                        Debug.WriteLine("Font '" + match.FamilyName + "' from '" + match.FilePath + "' forbids embedding (OS/2 fsType); not embedded.");
-                        continue;
-                    }
-
-                    try
-                    {
-                        byte[] fontFileBytes = File.ReadAllBytes(match.FilePath);
-                        byte[] compressedBytes = PdfSharp.Pdf.Filters.Filtering.FlateDecode.Encode(fontFileBytes);
-
-                        PdfDictionary fontFileStream = new PdfDictionary();
-                        fontFileStream.CreateStream(compressedBytes);
-                        fontFileStream.Elements.Add("/Filter", new PdfName("/FlateDecode"));
-                        fontFileStream.Elements.Add("/Length1", new PdfInteger(fontFileBytes.Length));
-                        pdfDocument.Internals.AddObject(fontFileStream);
-
-                        fontDescriptor.Elements["/FontFile2"] = fontFileStream.Reference;
-                    }
-                    catch (Exception ex)
-                    {
-                        Debug.WriteLine("Could not embed font '" + fontFamily + "' from '" + match.FilePath + "'. Exception: " + ex);
-                    }
-                }
-            }
-        }
-
-
         /// <summary>
-        /// Finds the best matching installed font by trying the full font name first,
-        /// then falling back to the base family name.
+        /// Removes the PDF/A identification from the XMP metadata, so a file with missing fonts does not claim conformance.
         /// </summary>
-        private static InstalledFont _FindInstalledFont(IEnumerable<InstalledFont> installedFonts, string baseFont, string fontFamily)
+        private static byte[] _RemovePdfAIdentification(byte[] metadata)
         {
-            // try full name (e.g. "Arial Bold" from "Arial,Bold")
-            string fullFontName = baseFont.TrimStart('/').Replace(',', ' ').Replace('-', ' ');
-            InstalledFont match = installedFonts.FirstOrDefault(f =>
-                f.FamilyName.Equals(fullFontName, StringComparison.OrdinalIgnoreCase));
+            return Encoding.UTF8.GetBytes(Regex.Replace(Encoding.UTF8.GetString(metadata),
+                "<rdf:Description xmlns:pdfaid=.*?</rdf:Description>", "", RegexOptions.Singleline, TimeSpan.FromSeconds(1)));
+        } // !_RemovePdfAIdentification()
 
-            if (match == null)
-            {
-                match = installedFonts.FirstOrDefault(f =>
-                    f.FamilyName.Equals(fontFamily, StringComparison.OrdinalIgnoreCase));
-            }
-
-            return match;
-        }
 
         private static string _DetermineFilenameBasedOnVersionAndProfile(ZUGFeRDVersion version, Profile profile)
         {
