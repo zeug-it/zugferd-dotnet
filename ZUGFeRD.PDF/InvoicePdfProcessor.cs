@@ -163,5 +163,77 @@ namespace ZUGFeRD.PDF
                 .GetAwaiter()
                 .GetResult();
         } // !SaveToPdf()
+
+
+        /// <summary>
+        /// Same as <see cref="SaveToPdfAsync(Stream, ZUGFeRDVersion, Profile, ZUGFeRDFormats, Stream, InvoiceDescriptor)"/>, with a document title and description for the PDF metadata.
+        /// </summary>
+        /// <param name="targetPdfStream"></param>
+        /// <param name="version"></param>
+        /// <param name="profile"></param>
+        /// <param name="format"></param>
+        /// <param name="pdfSourceStream"></param>
+        /// <param name="descriptor"></param>
+        /// <param name="documentTitle">Title (XMP dc:title); null or blank writes "Invoice"</param>
+        /// <param name="documentDescription">Description (XMP dc:description); null or blank writes "Invoice"</param>
+        public static async Task SaveToPdfAsync(Stream targetPdfStream, ZUGFeRDVersion version, Profile profile, ZUGFeRDFormats format, Stream pdfSourceStream, InvoiceDescriptor descriptor, string documentTitle, string documentDescription)
+        {
+            await InvoiceDescriptorPdfSaver.SaveAsync(targetPdfStream, version, profile, format, pdfSourceStream, descriptor, documentTitle, documentDescription);
+        } // !SaveToPdfAsync()
+
+
+        /// <summary>
+        /// Same as <see cref="SaveToPdf(Stream, ZUGFeRDVersion, Profile, ZUGFeRDFormats, Stream, InvoiceDescriptor)"/>, with a document title and description for the PDF metadata.
+        /// </summary>
+        /// <param name="targetPdfStream"></param>
+        /// <param name="version"></param>
+        /// <param name="profile"></param>
+        /// <param name="format"></param>
+        /// <param name="pdfSourceStream"></param>
+        /// <param name="descriptor"></param>
+        /// <param name="documentTitle">Title (XMP dc:title); null or blank writes "Invoice"</param>
+        /// <param name="documentDescription">Description (XMP dc:description); null or blank writes "Invoice"</param>
+        public static void SaveToPdf(Stream targetPdfStream, ZUGFeRDVersion version, Profile profile, ZUGFeRDFormats format, Stream pdfSourceStream, InvoiceDescriptor descriptor, string documentTitle, string documentDescription)
+        {
+            InvoiceDescriptorPdfSaver.SaveAsync(targetPdfStream, version, profile, format, pdfSourceStream, descriptor, documentTitle, documentDescription)
+                .GetAwaiter()
+                .GetResult();
+        } // !SaveToPdf()
+
+
+        /// <summary>
+        /// Same as <see cref="SaveToPdfAsync(string, ZUGFeRDVersion, Profile, ZUGFeRDFormats, string, InvoiceDescriptor)"/>, with a document title and description for the PDF metadata.
+        /// </summary>
+        /// <param name="targetPdfPath"></param>
+        /// <param name="version"></param>
+        /// <param name="profile"></param>
+        /// <param name="format"></param>
+        /// <param name="pdfSourcePath"></param>
+        /// <param name="descriptor"></param>
+        /// <param name="documentTitle">Title (XMP dc:title); null or blank writes "Invoice"</param>
+        /// <param name="documentDescription">Description (XMP dc:description); null or blank writes "Invoice"</param>
+        public static async Task SaveToPdfAsync(string targetPdfPath, ZUGFeRDVersion version, Profile profile, ZUGFeRDFormats format, string pdfSourcePath, InvoiceDescriptor descriptor, string documentTitle, string documentDescription)
+        {
+            await InvoiceDescriptorPdfSaver.SaveAsync(targetPdfPath, version, profile, format, pdfSourcePath, descriptor, documentTitle, documentDescription);
+        } // !SaveToPdfAsync()
+
+
+        /// <summary>
+        /// Same as <see cref="SaveToPdf(string, ZUGFeRDVersion, Profile, ZUGFeRDFormats, string, InvoiceDescriptor)"/>, with a document title and description for the PDF metadata.
+        /// </summary>
+        /// <param name="targetPdfPath"></param>
+        /// <param name="version"></param>
+        /// <param name="profile"></param>
+        /// <param name="format"></param>
+        /// <param name="pdfSourcePath"></param>
+        /// <param name="descriptor"></param>
+        /// <param name="documentTitle">Title (XMP dc:title); null or blank writes "Invoice"</param>
+        /// <param name="documentDescription">Description (XMP dc:description); null or blank writes "Invoice"</param>
+        public static void SaveToPdf(string targetPdfPath, ZUGFeRDVersion version, Profile profile, ZUGFeRDFormats format, string pdfSourcePath, InvoiceDescriptor descriptor, string documentTitle, string documentDescription)
+        {
+            InvoiceDescriptorPdfSaver.SaveAsync(targetPdfPath, version, profile, format, pdfSourcePath, descriptor, documentTitle, documentDescription)
+                .GetAwaiter()
+                .GetResult();
+        } // !SaveToPdf()
     }
 }

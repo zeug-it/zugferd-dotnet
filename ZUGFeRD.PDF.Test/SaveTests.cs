@@ -486,11 +486,11 @@ namespace ZUGFeRD.PDF.Test
         } // !TestWithoutBasefont()
 
 
-        private async Task<MemoryStream> _SaveDummyAsync(ZUGFeRDVersion version, Profile profile)
+        private async Task<MemoryStream> _SaveDummyAsync(ZUGFeRDVersion version, Profile profile, string? title = null, string? description = null)
         {
             var target = new MemoryStream();
             using var source = File.OpenRead(_makeSurePathIsCrossPlatformCompatible(@"..\..\..\dummy.pdf"));
-            await InvoicePdfProcessor.SaveToPdfAsync(target, version, profile, ZUGFeRDFormats.CII, source, new InvoiceProvider().CreateInvoice());
+            await InvoicePdfProcessor.SaveToPdfAsync(target, version, profile, ZUGFeRDFormats.CII, source, new InvoiceProvider().CreateInvoice(), title!, description!);
             target.Position = 0;
             return target;
         } // !_SaveDummyAsync()
@@ -543,6 +543,17 @@ namespace ZUGFeRD.PDF.Test
                 Assert.IsTrue(await new VeraPdfA3Verifier(verapdf).IsPdfA3BAsync(target, CancellationToken.None));
             }
         } // !MetadataDescribesTheEmbeddedInvoice()
+
+
+        [TestMethod]
+        public async Task CustomTitleAndDescriptionAreEscapedInTheMetadata()
+        {
+            using var target = await _SaveDummyAsync(ZUGFeRDVersion.Version23, Profile.Comfort, "Müller & Söhne <1>", "R&D");
+            using var document = PdfReader.Open(target, PdfDocumentOpenMode.Import);
+            string xmp = System.Text.Encoding.UTF8.GetString(document.Internals.Catalog.Elements.GetDictionary("/Metadata")!.Stream.UnfilteredValue);
+            StringAssert.Contains(xmp, "<rdf:li xml:lang=\"x-default\">Müller &amp; Söhne &lt;1&gt;</rdf:li>");
+            StringAssert.Contains(xmp, "<rdf:li xml:lang=\"x-default\">R&amp;D</rdf:li>");
+        } // !CustomTitleAndDescriptionAreEscapedInTheMetadata()
 
 
         [TestMethod]

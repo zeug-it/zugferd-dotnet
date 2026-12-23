@@ -41,7 +41,7 @@ namespace ZUGFeRD.PDF
         private static readonly string _producer = PdfSharp.PdfSharpProductVersionInformation.Producer;
 
 
-        internal static async Task SaveAsync(Stream targetStream, ZUGFeRDVersion version, Profile profile, ZUGFeRDFormats format, Stream pdfSourceStream, InvoiceDescriptor descriptor)
+        internal static async Task SaveAsync(Stream targetStream, ZUGFeRDVersion version, Profile profile, ZUGFeRDFormats format, Stream pdfSourceStream, InvoiceDescriptor descriptor, string documentTitle = null, string documentDescription = null)
         {
             if (pdfSourceStream == null)
             {
@@ -68,7 +68,7 @@ namespace ZUGFeRD.PDF
 
             try
             {
-                outputDocumentBytes = _CreateFacturXBytes(pdfSourceStream, xmlSourceStream, version, profile, invoiceFilename);
+                outputDocumentBytes = _CreateFacturXBytes(pdfSourceStream, xmlSourceStream, version, profile, invoiceFilename, documentTitle, documentDescription);
             }
             catch (Exception ex)
             {
@@ -88,7 +88,7 @@ namespace ZUGFeRD.PDF
         } // !SaveAsync()
 
 
-        internal static async Task SaveAsync(string targetPath, ZUGFeRDVersion version, Profile profile, ZUGFeRDFormats format, string pdfSourcePath, InvoiceDescriptor descriptor)
+        internal static async Task SaveAsync(string targetPath, ZUGFeRDVersion version, Profile profile, ZUGFeRDFormats format, string pdfSourcePath, InvoiceDescriptor descriptor, string documentTitle = null, string documentDescription = null)
         {
             if (!File.Exists(pdfSourcePath))
             {
@@ -104,7 +104,7 @@ namespace ZUGFeRD.PDF
             {
                 using (FileStream pdfSourceStream = File.OpenRead(pdfSourcePath))
                 {
-                    await SaveAsync(targetStream, version, profile, format, pdfSourceStream, descriptor);
+                    await SaveAsync(targetStream, version, profile, format, pdfSourceStream, descriptor, documentTitle, documentDescription);
                 }
 
                 // the source is closed first, so the target may be the source file itself (written in place like IInvoiceDescriptorWriter.Save)
@@ -116,7 +116,7 @@ namespace ZUGFeRD.PDF
         } // !SaveAsync()
 
 
-        private static byte[] _CreateFacturXBytes(Stream pdfStream, MemoryStream xmlStream, ZUGFeRDVersion version, Profile profile, string invoiceFilename, string documentTitle = null, string documentDescription = null)
+        private static byte[] _CreateFacturXBytes(Stream pdfStream, MemoryStream xmlStream, ZUGFeRDVersion version, Profile profile, string invoiceFilename, string documentTitle, string documentDescription)
         {
             if (pdfStream == null)
             {
