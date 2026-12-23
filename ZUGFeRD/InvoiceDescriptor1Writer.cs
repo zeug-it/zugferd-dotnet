@@ -195,7 +195,7 @@ namespace ZUGFeRD
 
             if (_Descriptor.Profile == Profile.Extended)
             {
-                _writeOptionalParty(_Writer, "ram", "ShipToTradeParty", this._Descriptor.ShipTo);
+                _writeOptionalParty(_Writer, "ram", "ShipToTradeParty", this._Descriptor.ShipTo, this._Descriptor.ShipToContact);
                 _writeOptionalParty(_Writer, "ram", "ShipFromTradeParty", this._Descriptor.ShipFrom);
             }
 
@@ -589,6 +589,19 @@ namespace ZUGFeRD
                     _Writer.WriteStartElement("ram", "SpecifiedSupplyChainTradeDelivery");
                     _writeElementWithAttribute(_Writer, "ram", "BilledQuantity", "unitCode", tradeLineItem.UnitCode.EnumToString(), _formatDecimal(tradeLineItem.BilledQuantity, 4));
 
+                    if (tradeLineItem.PackageQuantity.HasValue && (_Descriptor.Profile == Profile.Extended))
+                    {
+                        _Writer.WriteStartElement("ram", "PackageQuantity");
+                        if (tradeLineItem.PackageUnitCode.HasValue)
+                        {
+                            // ZUGFeRD 1.0 uses the UNCL 7065 codes (CT); UN/ECE Rec. 21 in the enum prefixes them with X (XCT)
+                            string packageUnitCode = tradeLineItem.PackageUnitCode.EnumToString();
+                            _Writer.WriteAttributeString("unitCode", (packageUnitCode.Length == 3) && packageUnitCode.StartsWith("X", StringComparison.Ordinal) ? packageUnitCode.Substring(1) : packageUnitCode);
+                        }
+                        _Writer.WriteValue(_formatDecimal(tradeLineItem.PackageQuantity, 4));
+                        _Writer.WriteEndElement(); // !ram:PackageQuantity
+                    }
+
                     if ((tradeLineItem.ShipTo != null) && (_Descriptor.Profile == Profile.Extended))
                     {
                         _writeOptionalParty(_Writer, "ram", "ShipToTradeParty", tradeLineItem.ShipTo);
@@ -685,6 +698,17 @@ namespace ZUGFeRD
                 _Writer.WriteOptionalElementString("ram", "Name", tradeLineItem.Name);
                 _Writer.WriteOptionalElementString("ram", "Description", tradeLineItem.Description);
 
+                foreach (ApplicableProductCharacteristic characteristic in tradeLineItem.ApplicableProductCharacteristics)
+                {
+                    _Writer.WriteStartElement("ram", "ApplicableProductCharacteristic", Profile.Extended);
+                    _Writer.WriteOptionalElementString("ram", "TypeCode", characteristic.TypeCode);
+                    _Writer.WriteOptionalElementString("ram", "Description", characteristic.Description);
+                    _Writer.WriteOptionalElementString("ram", "Value", characteristic.Value);
+                    _Writer.WriteEndElement(); // !ram:ApplicableProductCharacteristic
+                }
+
+                _writeCiiIncludedReferencedProducts(_Writer, tradeLineItem.IncludedReferencedProducts);
+
                 _Writer.WriteEndElement(); // !ram:SpecifiedTradeProduct
                 _Writer.WriteEndElement(); // !ram:IncludedSupplyChainTradeLineItemComment
             } // !foreach(tradeLineItem)
@@ -714,6 +738,8 @@ namespace ZUGFeRD
             _Writer.WriteStartElement("ram", "ChargeIndicator", Profile.Comfort | Profile.Extended);
             _Writer.WriteElementString("udt", "Indicator", tradeAllowanceCharge.ChargeIndicator ? "true" : "false");
             _Writer.WriteEndElement(); // !ram:ChargeIndicator
+
+            _Writer.WriteOptionalElementString("ram", "CalculationPercent", _formatAdaptiveDecimal(tradeAllowanceCharge.ChargePercentage), Profile.Extended);
 
             if (tradeAllowanceCharge.BasisAmount.HasValue)
             {

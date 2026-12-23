@@ -262,5 +262,51 @@ namespace ZUGFeRD.Test
             Assert.AreEqual(QuantityCodes.XCT, desc.TradeLineItems[1].PackageUnitCode);
             Assert.AreEqual("Verpackungsart", desc.TradeLineItems[1].ApplicableProductCharacteristics.Single().Description);
         } // !TestExtendedReadsReferencesAndProductDetails()
+
+
+        /// <summary>
+        /// The elements read from a 1.0 Extended invoice are written again (issue 43); all of them are Extended only.
+        /// </summary>
+        [TestMethod]
+        public void TestExtendedRoundtripKeepsReferencesAndProductDetails()
+        {
+            string path = _makeSurePathIsCrossPlatformCompatible(@"..\..\..\..\demodata\zugferd10\ZUGFeRD_1p0_EXTENDED_Warenrechnung.xml");
+            InvoiceDescriptor desc = InvoiceDescriptor.Load(path);
+            desc.TradeLineItems[1].IncludedReferencedProducts.Add(new IncludedReferencedProduct() { Name = "Included", UnitQuantity = 2m, UnitCode = QuantityCodes.C62 });
+
+            using MemoryStream stream = new MemoryStream();
+            desc.Save(stream, ZUGFeRDVersion.Version1, Profile.Extended);
+            XmlDocument document = new XmlDocument();
+            document.Load(stream);
+            List<string> errors = _ValidateAgainstSchema(document, _makeSurePathIsCrossPlatformCompatible(@"..\..\..\..\documentation\zugferd10\Schema\ZUGFeRD1p0.xsd"));
+            Assert.IsEmpty(errors, String.Join(Environment.NewLine, errors));
+
+            stream.Position = 0;
+            InvoiceDescriptor loaded = InvoiceDescriptor.Load(stream);
+            AdditionalReferencedDocument reference = loaded.AdditionalReferencedDocuments.Single();
+            Assert.AreEqual("A456123", reference.ID);
+            Assert.AreEqual(desc.AdditionalReferencedDocuments[0].TypeCode, reference.TypeCode);
+            Assert.AreEqual(new DateTime(2013, 8, 2), reference.IssueDateTime);
+            Assert.AreEqual("8211", loaded.ShipToContact?.OrgUnit);
+            CollectionAssert.AreEqual(desc.TradeAllowanceCharges.Select(a => a.ChargePercentage).ToList(), loaded.TradeAllowanceCharges.Select(a => a.ChargePercentage).ToList());
+            CollectionAssert.AreEqual(desc.TradeLineItems.Select(l => l.PackageQuantity).ToList(), loaded.TradeLineItems.Select(l => l.PackageQuantity).ToList());
+            Assert.AreEqual(QuantityCodes.XCT, loaded.TradeLineItems[1].PackageUnitCode);
+            StringAssert.Contains(document.OuterXml, "<ram:PackageQuantity unitCode=\"CT\">4.0000<");
+            ApplicableProductCharacteristic characteristic = loaded.TradeLineItems[1].ApplicableProductCharacteristics.Single();
+            Assert.AreEqual("PACKAGING_TYPE", characteristic.TypeCode);
+            Assert.AreEqual("Verpackungsart", characteristic.Description);
+            Assert.AreEqual("BO", characteristic.Value);
+            IncludedReferencedProduct product = loaded.TradeLineItems[1].IncludedReferencedProducts.Single();
+            Assert.AreEqual("Included", product.Name);
+            Assert.AreEqual(2m, product.UnitQuantity);
+
+            stream.SetLength(0);
+            desc.Save(stream, ZUGFeRDVersion.Version1, Profile.Comfort);
+            string comfort = System.Text.Encoding.UTF8.GetString(stream.ToArray());
+            foreach (string element in new[] { "PackageQuantity", "ApplicableProductCharacteristic", "IncludedReferencedProduct" })
+            {
+                Assert.DoesNotContain(element, comfort);
+            }
+        } // !TestExtendedRoundtripKeepsReferencesAndProductDetails()
     }
 }
