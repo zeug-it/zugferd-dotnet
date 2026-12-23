@@ -95,6 +95,54 @@ namespace ZUGFeRD
 
 
         /// <summary>
+        /// Throws when the invoice number (BT-1) is missing.
+        /// </summary>
+        protected static void _RequireInvoiceNo(InvoiceDescriptor descriptor)
+        {
+            if (String.IsNullOrWhiteSpace(descriptor.InvoiceNo))
+            {
+                throw new MissingDataException("Invoice number (BT-1) is required.");
+            }
+        } // !_RequireInvoiceNo()
+
+
+        /// <summary>
+        /// Throws when a payee (BG-10) is given without name (BT-59).
+        /// </summary>
+        protected static void _RequirePayeeName(InvoiceDescriptor descriptor)
+        {
+            if ((descriptor.Payee != null) && String.IsNullOrWhiteSpace(descriptor.Payee.Name))
+            {
+                throw new MissingDataException("Payee name (BT-59) is required when a payee is set.");
+            }
+        } // !_RequirePayeeName()
+
+
+        /// <summary>
+        /// Throws when the line has no identifier (BT-126).
+        /// </summary>
+        protected static void _RequireLineID(TradeLineItem tradeLineItem)
+        {
+            if (String.IsNullOrWhiteSpace(tradeLineItem.AssociatedDocument?.LineID))
+            {
+                throw new MissingDataException($"Invoice line identifier (BT-126) is required (item {tradeLineItem.Name}).");
+            }
+        } // !_RequireLineID()
+
+
+        /// <summary>
+        /// Throws when the item name (BT-153) of the line is missing.
+        /// </summary>
+        protected static void _RequireItemName(TradeLineItem tradeLineItem)
+        {
+            if (String.IsNullOrWhiteSpace(tradeLineItem.Name))
+            {
+                throw new MissingDataException($"Item name (BT-153) is required (line {tradeLineItem.AssociatedDocument?.LineID}).");
+            }
+        } // !_RequireItemName()
+
+
+        /// <summary>
         /// Throws when the invoice total amount with VAT (BT-112) is missing.
         /// </summary>
         protected static void _RequireGrandTotalAmount(InvoiceDescriptor descriptor)

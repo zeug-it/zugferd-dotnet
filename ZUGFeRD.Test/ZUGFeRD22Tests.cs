@@ -695,23 +695,65 @@ namespace ZUGFeRD.Test
         /// Missing mandatory values raise MissingDataException naming the business term (issue 20).
         /// </summary>
         [TestMethod]
-        [DataRow("BT-112")]
-        [DataRow("BT-151")]
-        [DataRow("BT-91")]
-        public void TestMissingMandatoryValueThrows(string businessTerm)
+        [DataRow("BT-112", ZUGFeRDVersion.Version23, Profile.Comfort, ZUGFeRDFormats.CII)]
+        [DataRow("BT-151", ZUGFeRDVersion.Version23, Profile.Comfort, ZUGFeRDFormats.CII)]
+        [DataRow("BT-91", ZUGFeRDVersion.Version23, Profile.Comfort, ZUGFeRDFormats.CII)]
+        [DataRow("BT-1", ZUGFeRDVersion.Version23, Profile.Comfort, ZUGFeRDFormats.UBL)]
+        [DataRow("BT-59", ZUGFeRDVersion.Version23, Profile.Comfort, ZUGFeRDFormats.UBL)]
+        [DataRow("BT-112", ZUGFeRDVersion.Version23, Profile.Comfort, ZUGFeRDFormats.UBL)]
+        [DataRow("BT-126", ZUGFeRDVersion.Version23, Profile.Comfort, ZUGFeRDFormats.UBL)]
+        [DataRow("BT-151", ZUGFeRDVersion.Version23, Profile.Comfort, ZUGFeRDFormats.UBL)]
+        [DataRow("BT-153", ZUGFeRDVersion.Version23, Profile.Comfort, ZUGFeRDFormats.UBL)]
+        [DataRow("BT-91", ZUGFeRDVersion.Version23, Profile.XRechnung, ZUGFeRDFormats.UBL)] // BR-DE-31
+        public void TestMissingMandatoryValueThrows(string businessTerm, ZUGFeRDVersion version, Profile profile, ZUGFeRDFormats format)
         {
             InvoiceDescriptor desc = _InvoiceProvider.CreateInvoice();
-            switch (businessTerm)
+            desc.Payee = new Party { Name = "Payee" };
+            using (MemoryStream complete = new MemoryStream())
             {
-                case "BT-112": desc.GrandTotalAmount = null; break;
-                case "BT-151": desc.TradeLineItems[0].TaxCategoryCode = null; break;
-                case "BT-91": desc.AddDebitorFinancialAccount(null, null); break;
+                desc.Save(complete, version, profile, format);
             }
 
+            _removeValue(desc, businessTerm);
+
             using MemoryStream stream = new MemoryStream();
-            MissingDataException exception = Assert.ThrowsExactly<MissingDataException>(() => desc.Save(stream, ZUGFeRDVersion.Version23, Profile.Comfort));
+            MissingDataException exception = Assert.ThrowsExactly<MissingDataException>(() => desc.Save(stream, version, profile, format));
             StringAssert.Contains(exception.Message, businessTerm);
+            Assert.AreEqual(0, stream.Length);
         } // !TestMissingMandatoryValueThrows()
+
+
+        /// <summary>
+        /// Values that the format or profile does not require are not rejected (issue 20).
+        /// </summary>
+        [TestMethod]
+        [DataRow("BT-91", ZUGFeRDVersion.Version23, Profile.Comfort, ZUGFeRDFormats.UBL)] // 0..1 in EN 16931
+        public void TestMissingOptionalValueDoesNotThrow(string businessTerm, ZUGFeRDVersion version, Profile profile, ZUGFeRDFormats format)
+        {
+            InvoiceDescriptor desc = _InvoiceProvider.CreateInvoice();
+            desc.Payee = new Party { Name = "Payee" };
+            _removeValue(desc, businessTerm);
+
+            using MemoryStream stream = new MemoryStream();
+            desc.Save(stream, version, profile, format);
+            Assert.IsGreaterThan(0, stream.Length);
+        } // !TestMissingOptionalValueDoesNotThrow()
+
+
+        private static void _removeValue(InvoiceDescriptor desc, string businessTerm)
+        {
+            switch (businessTerm)
+            {
+                case "BT-1": desc.InvoiceNo = " "; break;
+                case "BT-59": desc.Payee.Name = null; break;
+                case "BT-91": desc.AddDebitorFinancialAccount(null, null); break;
+                case "BT-112": desc.GrandTotalAmount = null; break;
+                case "BT-126": desc.TradeLineItems.Add(new TradeLineItem(null) { Name = "Item", UnitCode = QuantityCodes.C62, TaxCategoryCode = TaxCategoryCodes.S, TaxPercent = 19m }); break;
+                case "BT-151": desc.TradeLineItems[0].TaxCategoryCode = null; break;
+                case "BT-153": desc.TradeLineItems[0].Name = null; break;
+                default: throw new ArgumentException(businessTerm);
+            }
+        } // !_removeValue()
 
 
         /// <summary>
@@ -4792,6 +4834,7 @@ namespace ZUGFeRD.Test
             d.Currency = CurrencyCodes.EUR;
             d.InvoiceDate = new DateTime(2025, 11, 11);
             d.AddReceivableSpecifiedTradeAccountingAccount("BRE");
+            d.GrandTotalAmount = 0m; // BT-112 is mandatory
 
             _SetXRechnungRouting(d); // BT-10, BT-34, BT-49 are mandatory in XRechnung
             using (var stream = new MemoryStream())
