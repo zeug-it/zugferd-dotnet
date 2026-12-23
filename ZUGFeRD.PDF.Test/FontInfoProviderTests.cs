@@ -40,6 +40,33 @@ public class FontInfoProviderTests
     }
 
     [TestMethod]
+    public async Task ConcurrentSavesDoNotStarveTheThreadPool()
+    {
+        byte[] source = File.ReadAllBytes(Path.Combine(_fixtures, "..", "not-embedded.pdf"));
+        async Task Save()
+        {
+            await InvoicePdfProcessor.SaveToPdfAsync(new MemoryStream(), ZUGFeRDVersion.Version23, Profile.Comfort, ZUGFeRDFormats.CII,
+                new MemoryStream(source), new InvoiceProvider().CreateInvoice());
+        }
+        await Save(); // scans the fonts once
+
+        var sequential = Stopwatch.StartNew();
+        for (int i = 0; i < 8; i++)
+        {
+            await Save();
+        }
+        sequential.Stop();
+
+        var concurrent = Stopwatch.StartNew();
+        await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => Task.Run(Save)));
+        concurrent.Stop();
+
+        // Scanning in every save took 4 to 17 s here; the fixed second absorbs noise on busy CI runners.
+        Assert.IsTrue(concurrent.Elapsed < sequential.Elapsed * 2 + TimeSpan.FromSeconds(1),
+            $"8 sequential saves: {sequential.ElapsedMilliseconds} ms, 8 concurrent saves: {concurrent.ElapsedMilliseconds} ms");
+    }
+
+    [TestMethod]
     public void ScanOrdersFilesByOrdinalPath()
     {
         var fonts = FontInfoProvider.Scan(new[] { _fixtures, _fixtures });
