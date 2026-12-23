@@ -16,7 +16,6 @@
  * specific language governing permissions and limitations
  * under the License.
  */
-using System.Diagnostics;
 using System.Text;
 using PdfSharp.Pdf;
 using PdfSharp.Pdf.Advanced;
@@ -71,24 +70,26 @@ public class FontEmbedderTests
     [DataRow("Type0", "ArialMT")] // glyph numbers of an unknown font version
     [DataRow("Type1", "ZapfDingbats")]
     [DataRow("TrueType", "NoSuchFont-Bold")]
-    public async Task ReportsAFontThatCannotBeEmbeddedAndDoesNotClaimPdfA(string subtype, string baseFont)
+    public async Task ThrowsForAUsedFontThatCannotBeEmbedded(string subtype, string baseFont)
     {
-        using var diagnostics = new StringWriter();
-        using var listener = new TextWriterTraceListener(diagnostics);
-        Trace.Listeners.Add(listener);
-        byte[] output;
-        try
-        {
-            output = await _SaveAsync(_CreatePdf(subtype, baseFont, hasDescriptor: true));
-        }
-        finally
-        {
-            Trace.Listeners.Remove(listener);
-        }
+        using var target = new MemoryStream();
 
-        StringAssert.Contains(diagnostics.ToString(), $"'{baseFont}'");
-        Assert.IsFalse(Encoding.Latin1.GetString(output).Contains("pdfaid", StringComparison.Ordinal));
-        Assert.AreEqual("471102", InvoicePdfProcessor.LoadFromPdf(new MemoryStream(output)).InvoiceNo);
+        var error = await Assert.ThrowsExactlyAsync<SaveFailedException>(() => _SaveAsync(_CreatePdf(subtype, baseFont, hasDescriptor: true), target));
+
+        StringAssert.Contains(error.Message, $"'{baseFont}'");
+        Assert.IsNull(error.InnerException); // not wrapped in a second SaveFailedException
+        Assert.AreEqual(0, target.Length);
+    }
+
+
+    [TestMethod]
+    public void ReportsAMissingFontOnAMachineWithoutFonts()
+    {
+        using var document = PdfReader.Open(_CreatePdf("Type1", "Helvetica", hasDescriptor: false), PdfDocumentOpenMode.Modify);
+
+        string failure = FontEmbedder.EmbedMissingFonts(document, () => Array.Empty<InstalledFont>()).Single();
+
+        Assert.AreEqual("'Helvetica' (Type1): no matching font is installed.", failure);
     }
 
 
@@ -282,8 +283,14 @@ public class FontEmbedderTests
     private static async Task<byte[]> _SaveAsync(Stream source)
     {
         using var target = new MemoryStream();
-        await InvoicePdfProcessor.SaveToPdfAsync(target, ZUGFeRDVersion.Version23, Profile.Comfort, ZUGFeRDFormats.CII, source, new InvoiceProvider().CreateInvoice());
+        await _SaveAsync(source, target);
         return target.ToArray();
+    }
+
+
+    private static Task _SaveAsync(Stream source, Stream target)
+    {
+        return InvoicePdfProcessor.SaveToPdfAsync(target, ZUGFeRDVersion.Version23, Profile.Comfort, ZUGFeRDFormats.CII, source, new InvoiceProvider().CreateInvoice());
     }
 
 
