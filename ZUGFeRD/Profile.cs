@@ -258,7 +258,7 @@ namespace ZUGFeRD
                 case Profile.Comfort: return "EN 16931";
                 case Profile.XRechnung1:
                 case Profile.XRechnung: return "XRECHNUNG";
-                default: return profile.ToString().ToUpper();
+                default: return profile.ToString().ToUpperInvariant();
             }
         } // !GetXMPName()
 

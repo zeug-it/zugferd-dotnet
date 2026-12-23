@@ -18,7 +18,6 @@
  */
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
@@ -113,7 +112,7 @@ namespace ZUGFeRD.PDF
             using (var md5 = MD5.Create())
                 parameters.Elements["/CheckSum"] = new PdfLiteral("<" + BitConverter.ToString(md5.ComputeHash(xml)).Replace("-", "") + ">");
             parameters.Elements["/Size"] = new PdfInteger(xml.Length);
-            parameters.Elements["/ModDate"] = new PdfString("D:" + DateTime.UtcNow.ToString("yyyyMMddHHmmss", CultureInfo.InvariantCulture) + "Z");
+            parameters.Elements["/ModDate"] = new PdfString(InvoiceDescriptorPdfSaver.FormatPdfDateTime(DateTime.UtcNow));
             var embedded = new PdfDictionary(document);
             embedded.CreateStream(xml);
             embedded.Elements["/Type"] = new PdfName("/EmbeddedFile");
@@ -268,7 +267,7 @@ namespace ZUGFeRD.PDF
             rdf.Add(new XElement(Rdf + "Description", new XAttribute(XNamespace.Xmlns + "fx", fx), new XAttribute(Rdf + "about", ""),
                 new XElement(fx + "DocumentType", "INVOICE"), new XElement(fx + "DocumentFileName", filename),
                 new XElement(fx + "Version", profile == Profile.XRechnung ? "3.0" : "1.0"),
-                new XElement(fx + "ConformanceLevel", profile == Profile.BasicWL ? "BASIC WL" : profile == Profile.Comfort ? "EN 16931" : profile.ToString().ToUpperInvariant())));
+                new XElement(fx + "ConformanceLevel", profile.GetXMPName())));
             metadata.Stream.Value = Encoding.UTF8.GetBytes(xmp.ToString(SaveOptions.DisableFormatting));
             metadata.Elements.Remove("/Filter");
             metadata.Elements.Remove("/DecodeParms");
