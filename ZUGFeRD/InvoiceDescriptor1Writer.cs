@@ -68,6 +68,7 @@ namespace ZUGFeRD
             long streamPosition = stream.CanSeek ? stream.Position : 0;
 
             this._Descriptor = descriptor;
+            _validateMandatoryData();
             this._Writer = new ProfileAwareXmlTextWriter(stream, descriptor.Profile, options?.AutomaticallyCleanInvalidCharacters ?? false);
             this._Writer.SetNamespaces(_Namespaces);
             _Writer.WriteStartDocument();
@@ -725,6 +726,43 @@ namespace ZUGFeRD
                 stream.Seek(streamPosition, SeekOrigin.Begin);
             }
         } // !Save()
+
+
+        /// <summary>
+        /// Rejects missing values for elements that the ZUGFeRD 1.0 Schematron requires, before anything is written.
+        /// Line ID, line tax codes and the debtor IBAN are optional in 1.0.
+        /// </summary>
+        private void _validateMandatoryData()
+        {
+            _RequireInvoiceNo(this._Descriptor);
+            _RequireGrandTotalAmount(this._Descriptor);
+
+            if (String.IsNullOrWhiteSpace(this._Descriptor.Name))
+            {
+                throw new MissingDataException("Document name (ram:Name, e.g. RECHNUNG) is required in ZUGFeRD 1.0.");
+            }
+
+            if (this._Descriptor.Profile == Profile.Extended) // only Extended writes the payee
+            {
+                _RequirePayeeName(this._Descriptor);
+            }
+
+            // ram:SpecifiedTradeProduct is optional, but needs a name once it carries any other value
+            foreach (TradeLineItem tradeLineItem in this._Descriptor.GetTradeLineItems().Where(line => !_IsCommentItem(line) && _HasProductData(line)))
+            {
+                _RequireItemName(tradeLineItem);
+            }
+        } // !_validateMandatoryData()
+
+
+        private bool _HasProductData(TradeLineItem tradeLineItem)
+        {
+            return !String.IsNullOrWhiteSpace(tradeLineItem.SellerAssignedID) ||
+                !String.IsNullOrWhiteSpace(tradeLineItem.BuyerAssignedID) ||
+                !String.IsNullOrWhiteSpace(tradeLineItem.Description) ||
+                (!String.IsNullOrWhiteSpace(tradeLineItem.GlobalID?.ID) && !String.IsNullOrWhiteSpace(tradeLineItem.GlobalID.GetSchemeID())) ||
+                ((this._Descriptor.Profile == Profile.Extended) && (tradeLineItem.ApplicableProductCharacteristics.Any() || tradeLineItem.IncludedReferencedProducts.Any()));
+        } // !_HasProductData()
 
 
         private void _WriteDocumentLevelSpecifiedTradeAllowanceCharge(ProfileAwareXmlTextWriter writer, AbstractTradeAllowanceCharge tradeAllowanceCharge)

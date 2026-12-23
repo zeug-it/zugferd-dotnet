@@ -712,6 +712,11 @@ namespace ZUGFeRD.Test
         [DataRow("BT-126", ZUGFeRDVersion.Version20, Profile.Basic, ZUGFeRDFormats.CII)]
         [DataRow("BT-151", ZUGFeRDVersion.Version20, Profile.Comfort, ZUGFeRDFormats.CII)]
         [DataRow("BT-153", ZUGFeRDVersion.Version20, Profile.Extended, ZUGFeRDFormats.CII)]
+        [DataRow("BT-1", ZUGFeRDVersion.Version1, Profile.Basic, ZUGFeRDFormats.CII)]
+        [DataRow("BT-112", ZUGFeRDVersion.Version1, Profile.Basic, ZUGFeRDFormats.CII)]
+        [DataRow("ram:Name", ZUGFeRDVersion.Version1, Profile.Basic, ZUGFeRDFormats.CII)]
+        [DataRow("BT-153", ZUGFeRDVersion.Version1, Profile.Comfort, ZUGFeRDFormats.CII)]
+        [DataRow("BT-59", ZUGFeRDVersion.Version1, Profile.Extended, ZUGFeRDFormats.CII)]
         public void TestMissingMandatoryValueThrows(string businessTerm, ZUGFeRDVersion version, Profile profile, ZUGFeRDFormats format)
         {
             InvoiceDescriptor desc = _InvoiceProvider.CreateInvoice();
@@ -740,6 +745,11 @@ namespace ZUGFeRD.Test
         [DataRow("BT-126", ZUGFeRDVersion.Version20, Profile.BasicWL, ZUGFeRDFormats.CII)]
         [DataRow("BT-151", ZUGFeRDVersion.Version20, Profile.BasicWL, ZUGFeRDFormats.CII)]
         [DataRow("BT-153", ZUGFeRDVersion.Version20, Profile.BasicWL, ZUGFeRDFormats.CII)]
+        [DataRow("BT-59", ZUGFeRDVersion.Version1, Profile.Comfort, ZUGFeRDFormats.CII)]
+        [DataRow("BT-91", ZUGFeRDVersion.Version1, Profile.Extended, ZUGFeRDFormats.CII)]
+        [DataRow("BT-126", ZUGFeRDVersion.Version1, Profile.Extended, ZUGFeRDFormats.CII)]
+        [DataRow("BT-151", ZUGFeRDVersion.Version1, Profile.Extended, ZUGFeRDFormats.CII)]
+        [DataRow("product", ZUGFeRDVersion.Version1, Profile.Extended, ZUGFeRDFormats.CII)]
         public void TestMissingOptionalValueDoesNotThrow(string businessTerm, ZUGFeRDVersion version, Profile profile, ZUGFeRDFormats format)
         {
             InvoiceDescriptor desc = _InvoiceProvider.CreateInvoice();
@@ -763,6 +773,8 @@ namespace ZUGFeRD.Test
                 case "BT-126": desc.TradeLineItems.Add(new TradeLineItem(null) { Name = "Item", UnitCode = QuantityCodes.C62, TaxCategoryCode = TaxCategoryCodes.S, TaxPercent = 19m }); break;
                 case "BT-151": desc.TradeLineItems[0].TaxCategoryCode = null; break;
                 case "BT-153": desc.TradeLineItems[0].Name = null; break;
+                case "ram:Name": desc.Name = null; break;
+                case "product": desc.TradeLineItems.Add(new TradeLineItem("99") { UnitCode = QuantityCodes.C62, TaxCategoryCode = TaxCategoryCodes.S, TaxPercent = 19m }); break;
                 default: throw new ArgumentException(businessTerm);
             }
         } // !_removeValue()
