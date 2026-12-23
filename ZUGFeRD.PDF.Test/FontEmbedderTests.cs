@@ -16,6 +16,7 @@
  * specific language governing permissions and limitations
  * under the License.
  */
+using System.Diagnostics;
 using System.Text;
 using PdfSharp.Pdf;
 using PdfSharp.Pdf.Advanced;
@@ -241,6 +242,32 @@ public class FontEmbedderTests
 
 
     [TestMethod]
+    public void FontNamesOverTheLimitAreRejectedWithoutProcessingThem()
+    {
+        using var document = PdfReader.Open(_CreatePdf("TrueType", "Placeholder", hasDescriptor: true), PdfDocumentOpenMode.Modify);
+        var name = new PdfNameObject(document, "/" + new string('N', 5_000_000));
+        document.Internals.AddObject(name);
+        PdfDictionary fonts = document.Pages[0].Resources.Elements.GetDictionary("/Font")!;
+        for (int i = 0; i < 100; i++)
+        {
+            var font = new PdfDictionary(document);
+            font.Elements.SetName("/Type", "/Font");
+            font.Elements.SetName("/Subtype", "/Type1");
+            font.Elements.SetName("/Encoding", "/WinAnsiEncoding");
+            font.Elements["/BaseFont"] = name.Reference!;
+            document.Internals.AddObject(font);
+            fonts.Elements["/F0" + (i == 0 ? "" : "x" + i)] = font.Reference!;
+        }
+
+        var elapsed = Stopwatch.StartNew();
+        string failure = FontEmbedder.EmbedMissingFonts(document, () => new[] { new InstalledFont("Arial", "Arial.ttf", isCollection: false, isEmbeddable: true, isSubsettable: true) }).Single();
+
+        StringAssert.Contains(failure, "exceeds 127 characters");
+        Assert.IsTrue(elapsed.Elapsed < TimeSpan.FromSeconds(5), elapsed.Elapsed.ToString()); // 21 s when every font processes the whole name
+    }
+
+
+    [TestMethod]
     public void ReportsAFontSelectedByTheGraphicsState()
     {
         using var document = PdfReader.Open(_CreatePdf("TrueType", "NoSuchFont", hasDescriptor: true, content: "/G0 gs BT (Rechnung) Tj ET"), PdfDocumentOpenMode.Modify);
@@ -307,11 +334,11 @@ public class FontEmbedderTests
     public void ReportedFontNamesCannotForgeLogEntries()
     {
         using var document = PdfReader.Open(_CreatePdf("TrueType", "Placeholder", hasDescriptor: true), PdfDocumentOpenMode.Modify);
-        _GetFont(document.Pages[0].Resources).Elements["/BaseFont"] = new PdfName("/Evil\r\nERROR forged\u2028" + new string('x', 500));
+        _GetFont(document.Pages[0].Resources).Elements["/BaseFont"] = new PdfName("/Evil\r\nERROR forged\u2028\u202E\u200B\uDB40\uDC41" + new string('x', 500));
 
         string failure = FontEmbedder.EmbedMissingFonts(document, () => Array.Empty<InstalledFont>()).Single();
 
-        StringAssert.StartsWith(failure, "'Evil??ERROR forged?xxx");
+        StringAssert.StartsWith(failure, "'Evil??ERROR forged?????xxx");
         Assert.IsTrue(failure.Length < 200, failure);
     }
 

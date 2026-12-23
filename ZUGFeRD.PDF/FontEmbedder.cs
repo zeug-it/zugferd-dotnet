@@ -19,6 +19,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -39,6 +40,12 @@ namespace ZUGFeRD.PDF
         private const int MaxReasonLength = 300;
         private const int MaxScannedContentSize = 20 * 1024 * 1024; // decoded, all streams together
         private static readonly TimeSpan _maxScanTime = TimeSpan.FromSeconds(2);
+
+        // surrogates are included because format characters exist outside the basic plane, too
+        private static readonly UnicodeCategory[] _unsafeCategories =
+        {
+            UnicodeCategory.Control, UnicodeCategory.Format, UnicodeCategory.LineSeparator, UnicodeCategory.ParagraphSeparator, UnicodeCategory.Surrogate
+        };
 
         // Fonts with the same metrics, so replacing one by another keeps the layout.
         private static readonly string[][] _metricCompatibleFamilies =
@@ -76,16 +83,28 @@ namespace ZUGFeRD.PDF
                     continue; // the program of a Type0 font belongs to its descendant font, Type3 glyphs are part of the PDF
                 }
 
-                string baseFont = font.Elements.GetString("/BaseFont").TrimStart('/').Split('+').Last();
+                string baseFont = font.Elements.GetString("/BaseFont");
+                bool isNameTooLong = baseFont.Length > MaxNameLength + 1; // with slash
+                if (isNameTooLong)
+                {
+                    // many fonts may share one name of several megabytes
+                    baseFont = baseFont.Substring(0, MaxNameLength + 2);
+                }
+                baseFont = baseFont.TrimStart('/').Split('+').Last();
+
                 try
                 {
+                    if (isNameTooLong)
+                    {
+                        throw new NotSupportedException($"the font name exceeds {MaxNameLength} characters."); // a shortened name could match a wrong font
+                    }
                     _Embed(document, font, subtype, descriptor, baseFont, getInstalledFonts, embeddedFonts, embeddedFiles);
                 }
                 catch (Exception ex)
                 {
                     if (!unusedFonts.Value.Contains(font))
                     {
-                        failures.Add($"'{_ToLogText(baseFont, MaxNameLength)}' ({_ToLogText(subtype.TrimStart('/'), MaxNameLength)}): {_ToLogText(ex.Message, MaxReasonLength)}");
+                        failures.Add($"'{_ToLogText(baseFont, MaxNameLength)}' ({_ToLogText(subtype, MaxNameLength).TrimStart('/')}): {_ToLogText(ex.Message, MaxReasonLength)}");
                     }
                 }
             }
@@ -167,11 +186,12 @@ namespace ZUGFeRD.PDF
 
 
         /// <summary>
-        /// Font names come from the PDF: without line breaks and other control characters they cannot forge log entries.
+        /// Font names come from the PDF: without line breaks, other control
+        /// characters and invisible format characters (e.g. bidirectional overrides) they cannot forge log entries.
         /// </summary>
         private static string _ToLogText(string value, int maxLength)
         {
-            string text = string.Concat(value.Take(maxLength).Select(c => char.IsControl(c) || c == '\u2028' || c == '\u2029' ? '?' : c));
+            string text = string.Concat(value.Take(maxLength).Select(c => _unsafeCategories.Contains(CharUnicodeInfo.GetUnicodeCategory(c)) ? '?' : c));
             return value.Length > maxLength ? text + "..." : text;
         } // !_ToLogText()
 
