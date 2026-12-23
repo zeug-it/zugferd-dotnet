@@ -428,7 +428,7 @@ namespace ZUGFeRD
             void WriteCardAccount()
             {
                 var card = this._Descriptor.PaymentMeans?.FinancialCard;
-                if (paymentCode.HasValue && card != null)
+                if (paymentCode.HasValue && !string.IsNullOrWhiteSpace(card?.Id))
                 {
                     _Writer.WriteStartElement("cac", "CardAccount");
                     _Writer.WriteElementString("cbc", "PrimaryAccountNumberID", card.Id);
@@ -459,7 +459,7 @@ namespace ZUGFeRD
 
                     // PayeeFinancialAccount
                     _Writer.WriteStartElement("cac", "PayeeFinancialAccount");
-                    _Writer.WriteElementString("cbc", "ID", account.IBAN);
+                    _Writer.WriteOptionalElementString("cbc", "ID", string.IsNullOrWhiteSpace(account.IBAN) ? account.ID : account.IBAN); // BT-84 may be a non-SEPA account number
                     _Writer.WriteOptionalElementString("cbc", "Name", account.Name);
 
                     if (!string.IsNullOrWhiteSpace(account.BIC))
@@ -492,7 +492,7 @@ namespace ZUGFeRD
 
                     _Writer.WriteStartElement("cac", "PayerFinancialAccount");
 
-                    _Writer.WriteElementString("cbc", "ID", account.IBAN);
+                    _Writer.WriteOptionalElementString("cbc", "ID", account.IBAN);
 
                     //[UBL-CR-440]-A UBL invoice should not include the PaymentMeans PaymentMandate PayerFinancialAccount Name
                     //_Writer.WriteElementString("cbc", "Name", account.Name);
@@ -1194,7 +1194,7 @@ namespace ZUGFeRD
                         registrations = registrations.Where(t => t.SchemeID == TaxRegistrationSchemeID.VA && !string.IsNullOrWhiteSpace(t.No)).Take(1);
                     }
 
-                    foreach (var tax in registrations)
+                    foreach (var tax in registrations.Where(t => !string.IsNullOrWhiteSpace(t.No)))
                     {
                         _Writer.WriteStartElement("cac", "PartyTaxScheme");
                         _Writer.WriteElementString("cbc", "CompanyID", tax.No);

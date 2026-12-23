@@ -715,6 +715,43 @@ namespace ZUGFeRD.Test
 
 
         /// <summary>
+        /// Optional values without content are left out instead of written as empty tags (issue 20).
+        /// BT-91 is mandatory in the CII 2.3 writer (see above), so only the other writers get a debtor account without IBAN.
+        /// </summary>
+        [TestMethod]
+        [DataRow(ZUGFeRDVersion.Version1, ZUGFeRDFormats.CII)]
+        [DataRow(ZUGFeRDVersion.Version20, ZUGFeRDFormats.CII)]
+        [DataRow(ZUGFeRDVersion.Version23, ZUGFeRDFormats.CII)]
+        [DataRow(ZUGFeRDVersion.Version23, ZUGFeRDFormats.UBL)]
+        public void TestMissingOptionalValueWritesNoEmptyTag(ZUGFeRDVersion version, ZUGFeRDFormats format)
+        {
+            InvoiceDescriptor desc = _InvoiceProvider.CreateInvoice();
+            desc.ContractReferencedDocument = new ContractReferencedDocument { ID = null };
+            desc.Seller.City = null;
+            desc.AddSellerTaxRegistration("", TaxRegistrationSchemeID.VA);
+            desc.PaymentMeans = new PaymentMeans { TypeCode = PaymentMeansTypeCodes.SEPACreditTransfer, FinancialCard = new FinancialCard() };
+            desc.CreditorBankAccounts.Clear();
+            desc.AddCreditorFinancialAccount(iban: null, bic: null, id: "12345678");
+            if ((version != ZUGFeRDVersion.Version23) || (format == ZUGFeRDFormats.UBL))
+            {
+                desc.AddDebitorFinancialAccount(null, null);
+            }
+
+            using MemoryStream stream = new MemoryStream();
+            desc.Save(stream, version, Profile.Comfort, format);
+
+            XmlDocument document = new XmlDocument();
+            document.Load(stream);
+            string[] emptyTags = document.SelectNodes("//*[not(*) and not(normalize-space())]")!.Cast<XmlNode>()
+                .Select(node => $"{node.ParentNode?.Name}/{node.Name}")
+                .Where(name => !name.EndsWith("/ram:ApplicableHeaderTradeDelivery")) // mandatory container, may be empty
+                .ToArray();
+            Assert.IsEmpty(emptyTags, String.Join(", ", emptyTags));
+            StringAssert.Contains(document.OuterXml, "12345678"); // BT-84 without IBAN
+        } // !TestMissingOptionalValueWritesNoEmptyTag()
+
+
+        /// <summary>
         /// XRechnung requires BT-10 (BR-DE-15), BT-34 (PEPPOL-EN16931-R020) and BT-49 (PEPPOL-EN16931-R010);
         /// the writers reject a descriptor without them instead of writing an invalid file. Comfort is unchanged.
         /// </summary>

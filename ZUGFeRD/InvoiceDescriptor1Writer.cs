@@ -289,7 +289,7 @@ namespace ZUGFeRD
                     }
 
                     _Writer.WriteStartElement("ram", "PayeePartyCreditorFinancialAccount");
-                    _Writer.WriteElementString("ram", "IBANID", creditorBankAccount.IBAN);
+                    _Writer.WriteOptionalElementString("ram", "IBANID", creditorBankAccount.IBAN);
                     if (!String.IsNullOrWhiteSpace(creditorBankAccount.Name))
                     {
                         _Writer.WriteOptionalElementString("ram", "AccountName", creditorBankAccount.Name);
@@ -324,7 +324,7 @@ namespace ZUGFeRD
                     }
 
                     _Writer.WriteStartElement("ram", "PayerPartyDebtorFinancialAccount");
-                    _Writer.WriteElementString("ram", "IBANID", debitorBankAccount.IBAN);
+                    _Writer.WriteOptionalElementString("ram", "IBANID", debitorBankAccount.IBAN);
                     _Writer.WriteOptionalElementString("ram", "ProprietaryID", debitorBankAccount.ID);
                     _Writer.WriteEndElement(); // !PayerPartyDebtorFinancialAccount
 
