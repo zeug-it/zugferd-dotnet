@@ -268,7 +268,7 @@ namespace ZUGFeRD.PDF
             rdf.Add(new XElement(Rdf + "Description", new XAttribute(XNamespace.Xmlns + "fx", fx), new XAttribute(Rdf + "about", ""),
                 new XElement(fx + "DocumentType", "INVOICE"), new XElement(fx + "DocumentFileName", filename),
                 new XElement(fx + "Version", profile == Profile.XRechnung ? "3.0" : "1.0"),
-                new XElement(fx + "ConformanceLevel", profile == Profile.BasicWL ? "BASIC WL" : profile == Profile.Comfort ? "EN 16931" : profile.ToString().ToUpperInvariant())));
+                new XElement(fx + "ConformanceLevel", profile.GetXMPName())));
             metadata.Stream.Value = Encoding.UTF8.GetBytes(xmp.ToString(SaveOptions.DisableFormatting));
             metadata.Elements.Remove("/Filter");
             metadata.Elements.Remove("/DecodeParms");
