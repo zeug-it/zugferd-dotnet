@@ -33,6 +33,15 @@ namespace ZUGFeRD.PDF.Test
     [TestClass]
     public sealed class SaveTests : TestBase
     {
+        private static void _AssertEmbeddedInvoice(InvoiceDescriptor expected, Profile expectedProfile, InvoiceDescriptor embedded)
+        {
+            Assert.AreEqual(expectedProfile, embedded.Profile);
+            Assert.AreEqual(expected.InvoiceNo, embedded.InvoiceNo);
+            Assert.AreEqual(expected.GrandTotalAmount, embedded.GrandTotalAmount);
+            Assert.HasCount(expected.TradeLineItems.Count, embedded.TradeLineItems);
+        } // !_AssertEmbeddedInvoice()
+
+
         [TestMethod]
         public async Task Unsupported252PdfPreservesDestination()
         {
@@ -110,9 +119,7 @@ namespace ZUGFeRD.PDF.Test
                 InvoiceDescriptor descriptor = new InvoiceProvider().CreateInvoice();
                 await InvoicePdfProcessor.SaveToPdfAsync(targetPath, ZUGFeRDVersion.Version23, Profile.Comfort, ZUGFeRDFormats.CII, sourcePath, descriptor);
 
-                var embedded = await InvoicePdfProcessor.LoadFromPdfAsync(targetPath);
-                Assert.AreEqual(descriptor.InvoiceNo, embedded.InvoiceNo);
-                Assert.AreEqual(Profile.Comfort, embedded.Profile);
+                _AssertEmbeddedInvoice(descriptor, Profile.Comfort, await InvoicePdfProcessor.LoadFromPdfAsync(targetPath));
             }
             finally
             {
@@ -192,6 +199,7 @@ namespace ZUGFeRD.PDF.Test
             Assert.AreEqual(fontFileOccurs.Count, fontAppeareanceCount.Count);
             Assert.IsTrue(fontFileOccurs.Values.All(x => x));
             Assert.IsTrue(fontAppeareanceCount.Values.All(x => x >= 1));
+            _AssertEmbeddedInvoice(descriptor, Profile.Comfort, await InvoicePdfProcessor.LoadFromPdfAsync(targetPath));
         } // !BasicSaveFileAndEmbedFonts()
 
 
@@ -263,6 +271,7 @@ namespace ZUGFeRD.PDF.Test
             Assert.IsFalse(
                 notEmbedded.Any(),
                 "These fonts that are not embedded in PDF: " + string.Join(", ", notEmbedded));
+            _AssertEmbeddedInvoice(descriptor, Profile.Comfort, await InvoicePdfProcessor.LoadFromPdfAsync(targetPath));
         } // !VeraPdfLikeFontEmbeddingTest()
 
 
@@ -281,9 +290,7 @@ namespace ZUGFeRD.PDF.Test
             }
 
             targetStream.Position = 0;
-            var embedded = await InvoicePdfProcessor.LoadFromPdfAsync(targetStream);
-            Assert.AreEqual(descriptor.InvoiceNo, embedded.InvoiceNo);
-            Assert.AreEqual(Profile.Comfort, embedded.Profile);
+            _AssertEmbeddedInvoice(descriptor, Profile.Comfort, await InvoicePdfProcessor.LoadFromPdfAsync(targetStream));
         } // !BasicSaveExampleAsStream()
 
 
@@ -299,7 +306,7 @@ namespace ZUGFeRD.PDF.Test
                 // failed on Windows with a sharing violation while the source was still open
                 await InvoicePdfProcessor.SaveToPdfAsync(path, ZUGFeRDVersion.Version23, Profile.Comfort, ZUGFeRDFormats.CII, path, descriptor);
 
-                Assert.AreEqual(descriptor.InvoiceNo, InvoicePdfProcessor.LoadFromPdf(path).InvoiceNo);
+                _AssertEmbeddedInvoice(descriptor, Profile.Comfort, InvoicePdfProcessor.LoadFromPdf(path));
             }
             finally
             {
@@ -337,20 +344,16 @@ namespace ZUGFeRD.PDF.Test
             }
 
             Assert.IsFalse(System.Text.Encoding.ASCII.GetString(targetStream.ToArray()).Contains("/Encrypt"));
+
+            targetStream.Position = 0;
+            _AssertEmbeddedInvoice(descriptor, Profile.Comfort, await InvoicePdfProcessor.LoadFromPdfAsync(targetStream));
         } // !TestFileWithOwnerPasswordIsSavedUnencrypted()
 
 
         [TestMethod]
         public async Task TestFileWithUserPasswordIsRejected()
         {
-            MemoryStream sourceStream = new MemoryStream();
-            using (PdfDocument source = new PdfDocument())
-            {
-                source.AddPage();
-                source.SecuritySettings.UserPassword = "secret";
-                source.Save(sourceStream, false);
-            }
-            sourceStream.Position = 0;
+            using MemoryStream sourceStream = _CreatePdfWithUserPassword();
 
             InvoiceDescriptor descriptor = new InvoiceProvider().CreateInvoice();
             var ex = await Assert.ThrowsExactlyAsync<SaveFailedException>(() => InvoicePdfProcessor.SaveToPdfAsync(new MemoryStream(), ZUGFeRDVersion.Version23, Profile.Comfort, ZUGFeRDFormats.CII, sourceStream, descriptor));
@@ -378,7 +381,10 @@ namespace ZUGFeRD.PDF.Test
             Assert.IsTrue(pdfRawString.Contains($"/UF({designatedFilename})"));
             Assert.IsTrue(pdfRawString.Contains($"<zf:DocumentFileName>{designatedFilename}</zf:DocumentFileName>"));
             Assert.IsTrue(pdfRawString.Contains($"<zf:Version>1.0</zf:Version>"));
-        } // !TestFileWithPassword()
+
+            targetStream.Position = 0;
+            _AssertEmbeddedInvoice(descriptor, Profile.Comfort, await InvoicePdfProcessor.LoadFromPdfAsync(targetStream));
+        } // !TestSaveFilenameVersion1()
 
 
         [TestMethod]
@@ -401,7 +407,10 @@ namespace ZUGFeRD.PDF.Test
             Assert.IsTrue(pdfRawString.Contains($"/UF({designatedFilename})"));
             Assert.IsTrue(pdfRawString.Contains($"<zf:DocumentFileName>{designatedFilename}</zf:DocumentFileName>"));
             Assert.IsTrue(pdfRawString.Contains($"<zf:Version>2p0</zf:Version>"));
-        } // !TestFileWithPassword()
+
+            targetStream.Position = 0;
+            _AssertEmbeddedInvoice(descriptor, Profile.Comfort, await InvoicePdfProcessor.LoadFromPdfAsync(targetStream));
+        } // !TestSaveFilenameVersion20()
 
 
         [TestMethod]
@@ -424,6 +433,9 @@ namespace ZUGFeRD.PDF.Test
             Assert.IsTrue(pdfRawString.Contains($"/UF({designatedFilename})"));
             Assert.IsTrue(pdfRawString.Contains($"<fx:DocumentFileName>{designatedFilename}</fx:DocumentFileName>"));
             Assert.IsTrue(pdfRawString.Contains($"<fx:Version>1.0</fx:Version>"));
+
+            targetStream.Position = 0;
+            _AssertEmbeddedInvoice(descriptor, Profile.Comfort, await InvoicePdfProcessor.LoadFromPdfAsync(targetStream));
         } // !TestSaveFilenameVersion23()
 
 
@@ -447,7 +459,10 @@ namespace ZUGFeRD.PDF.Test
             Assert.IsTrue(pdfRawString.Contains($"/UF({designatedFilename})"));
             Assert.IsTrue(pdfRawString.Contains($"<fx:DocumentFileName>{designatedFilename}</fx:DocumentFileName>"));
             Assert.IsTrue(pdfRawString.Contains($"<fx:Version>3.0</fx:Version>"));
-        } // !TestFileWithPassword()
+
+            targetStream.Position = 0;
+            _AssertEmbeddedInvoice(descriptor, Profile.XRechnung, await InvoicePdfProcessor.LoadFromPdfAsync(targetStream));
+        } // !TestSaveFilenameVersion23XRechnung()
 
 
         [TestMethod]
@@ -480,9 +495,7 @@ namespace ZUGFeRD.PDF.Test
             CollectionAssert.AreEqual(ReadGlyph(source.Pages[1]), ReadGlyph(saved.Pages[1]));
 
             targetStream.Position = 0;
-            var embedded = await InvoicePdfProcessor.LoadFromPdfAsync(targetStream);
-            Assert.AreEqual(descriptor.InvoiceNo, embedded.InvoiceNo);
-            Assert.AreEqual(Profile.Extended, embedded.Profile);
+            _AssertEmbeddedInvoice(descriptor, Profile.Extended, await InvoicePdfProcessor.LoadFromPdfAsync(targetStream));
         } // !TestWithoutBasefont()
     }
 }
