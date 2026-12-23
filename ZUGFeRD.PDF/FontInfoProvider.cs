@@ -39,6 +39,7 @@ namespace ZUGFeRD.PDF
         private const int Os2FsTypeOffset = 8;
         private const ushort RestrictedLicenseEmbedding = 0x0002;
         private const ushort PreviewPrintOrEditableEmbedding = 0x000C;
+        private const ushort NoSubsetting = 0x0100;
         private const ushort BitmapEmbeddingOnly = 0x0200;
         private const uint TrueTypeVersion = 0x00010000;
         private const uint CffVersion = 0x4F54544F; // OTTO
@@ -227,19 +228,18 @@ namespace ZUGFeRD.PDF
                 throw new InvalidDataException("The font has no naming table.");
             }
 
-            return new InstalledFont(ReadNameTable(reader, nameOffset, nameLength), path, isCollection, IsEmbeddable(reader, os2Offset, os2Length));
+            ushort fsType = ReadEmbeddingPermissions(reader, os2Offset, os2Length);
+            return new InstalledFont(ReadNameTable(reader, nameOffset, nameLength), path, isCollection, IsEmbeddable(fsType), (fsType & NoSubsetting) == 0);
         }
 
         /// <summary>
-        /// Evaluates the OS/2 fsType embedding permissions: restricted-license fonts (unless a less restrictive
-        /// bit is set as well, which legacy fonts do and which then takes precedence) and bitmap-only fonts must not
-        /// be embedded as outlines. Fonts without an OS/2 table declare no restriction.
+        /// Reads the OS/2 fsType. Fonts without an OS/2 table declare no restriction.
         /// </summary>
-        private static bool IsEmbeddable(BinaryReader reader, long os2Offset, long os2Length)
+        private static ushort ReadEmbeddingPermissions(BinaryReader reader, long os2Offset, long os2Length)
         {
             if (os2Offset < 0)
             {
-                return true;
+                return 0;
             }
             if (os2Length < Os2FsTypeOffset + sizeof(ushort) || os2Offset + os2Length > reader.BaseStream.Length)
             {
@@ -247,7 +247,16 @@ namespace ZUGFeRD.PDF
             }
 
             reader.BaseStream.Position = os2Offset + Os2FsTypeOffset;
-            ushort fsType = ReadUInt16BigEndian(reader);
+            return ReadUInt16BigEndian(reader);
+        }
+
+        /// <summary>
+        /// Evaluates the OS/2 fsType embedding permissions: restricted-license fonts (unless a less restrictive
+        /// bit is set as well, which legacy fonts do and which then takes precedence) and bitmap-only fonts must not
+        /// be embedded as outlines.
+        /// </summary>
+        private static bool IsEmbeddable(ushort fsType)
+        {
             bool restricted = (fsType & RestrictedLicenseEmbedding) != 0 && (fsType & PreviewPrintOrEditableEmbedding) == 0;
             return !restricted && (fsType & BitmapEmbeddingOnly) == 0;
         }

@@ -62,21 +62,24 @@ public class FontInfoProviderTests
     }
 
     [TestMethod]
-    [DataRow(-1, true)] // no OS/2 table: no restriction declared
-    [DataRow(0x0000, true)] // installable
-    [DataRow(0x0002, false)] // restricted license
-    [DataRow(0x0004, true)] // preview & print
-    [DataRow(0x0008, true)] // editable
-    [DataRow(0x0006, true)] // legacy: the less restrictive bit wins
-    [DataRow(0x0200, false)] // bitmap embedding only
-    public void ScanReadsTheEmbeddingPermission(int fsType, bool embeddable)
+    [DataRow(-1, true, true)] // no OS/2 table: no restriction declared
+    [DataRow(0x0000, true, true)] // installable
+    [DataRow(0x0002, false, true)] // restricted license
+    [DataRow(0x0004, true, true)] // preview & print
+    [DataRow(0x0008, true, true)] // editable
+    [DataRow(0x0006, true, true)] // legacy: the less restrictive bit wins
+    [DataRow(0x0104, true, false)] // preview & print, no subsetting
+    [DataRow(0x0200, false, true)] // bitmap embedding only
+    public void ScanReadsTheEmbeddingPermission(int fsType, bool embeddable, bool subsettable)
     {
         DirectoryInfo directory = Directory.CreateDirectory(Path.Combine(AppContext.BaseDirectory, Guid.NewGuid().ToString("N")));
         try
         {
             File.WriteAllBytes(Path.Combine(directory.FullName, "font.ttf"), _CreateFont("Permission", fsType));
 
-            Assert.AreEqual(embeddable, FontInfoProvider.Scan(new[] { directory.FullName }).Single().IsEmbeddable);
+            InstalledFont font = FontInfoProvider.Scan(new[] { directory.FullName }).Single();
+            Assert.AreEqual(embeddable, font.IsEmbeddable);
+            Assert.AreEqual(subsettable, font.IsSubsettable);
         }
         finally
         {
