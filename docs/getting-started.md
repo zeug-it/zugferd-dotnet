@@ -254,6 +254,8 @@ Loading checks untrusted input before PDFsharp parses it: PDFs larger than `Invo
 
 Converting a PDF file to a ZUGFeRD PDF/A-3b is almost as simple. A document title and description for the PDF metadata can be passed as additional last arguments; both default to "Invoice". The accessible level 3a is not claimed, because the source pages are not tagged.
 
+Only CII can be embedded: `ZUGFeRDFormats.UBL` throws an `ArgumentException`. Factur-X and ZUGFeRD define no UBL attachment; save a UBL invoice as a separate XML file with `InvoiceDescriptor.Save`.
+
 ```csharp
 InvoiceDescriptor descriptor = InvoiceDescriptor.CreateInvoice("471102", new DateTime(2018, 03, 05), CurrencyCodes.EUR);
 // ... fill the descriptor

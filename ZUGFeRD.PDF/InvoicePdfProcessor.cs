@@ -111,12 +111,20 @@ namespace ZUGFeRD.PDF
         } // !LoadFromPdf()
 
 
+        /// <summary>
+        /// Embeds the invoice as CII XML into the source PDF and writes the result to the target stream.
+        /// </summary>
+        /// <exception cref="ArgumentException"><paramref name="format"/> is UBL; only CII can be embedded</exception>
         public static async Task SaveToPdfAsync(Stream targetPdfStream, ZUGFeRDVersion version, Profile profile, ZUGFeRDFormats format, Stream pdfSourceStream, InvoiceDescriptor descriptor)
         {
             await InvoiceDescriptorPdfSaver.SaveAsync(targetPdfStream, version, profile, format, pdfSourceStream, descriptor);
         } // !SaveToPdfAsync()
 
 
+        /// <summary>
+        /// Embeds the invoice as CII XML into the source PDF and writes the result to the target stream.
+        /// </summary>
+        /// <exception cref="ArgumentException"><paramref name="format"/> is UBL; only CII can be embedded</exception>
         public static void SaveToPdf(Stream targetPdfStream, ZUGFeRDVersion version, Profile profile, ZUGFeRDFormats format, Stream pdfSourceStream, InvoiceDescriptor descriptor)
         {
             InvoiceDescriptorPdfSaver.SaveAsync(targetPdfStream, version, profile, format, pdfSourceStream, descriptor)
@@ -138,6 +146,7 @@ namespace ZUGFeRD.PDF
         /// <param name="pdfSourcePath"></param>
         /// <param name="descriptor"></param>
         /// <returns></returns>
+        /// <exception cref="ArgumentException"><paramref name="format"/> is UBL; only CII can be embedded</exception>
         public static async Task SaveToPdfAsync(string targetPdfPath, ZUGFeRDVersion version, Profile profile, ZUGFeRDFormats format, string pdfSourcePath, InvoiceDescriptor descriptor)
         {
             await InvoiceDescriptorPdfSaver.SaveAsync(targetPdfPath, version, profile, format, pdfSourcePath, descriptor);
@@ -157,6 +166,7 @@ namespace ZUGFeRD.PDF
         /// <param name="pdfSourcePath"></param>
         /// <param name="descriptor"></param>
         /// <returns></returns>
+        /// <exception cref="ArgumentException"><paramref name="format"/> is UBL; only CII can be embedded</exception>
         public static void SaveToPdf(string targetPdfPath, ZUGFeRDVersion version, Profile profile, ZUGFeRDFormats format, string pdfSourcePath, InvoiceDescriptor descriptor)
         {
             InvoiceDescriptorPdfSaver.SaveAsync(targetPdfPath, version, profile, format, pdfSourcePath, descriptor)
@@ -176,6 +186,7 @@ namespace ZUGFeRD.PDF
         /// <param name="descriptor"></param>
         /// <param name="documentTitle">Title (XMP dc:title); null or blank writes "Invoice"</param>
         /// <param name="documentDescription">Description (XMP dc:description); null or blank writes "Invoice"</param>
+        /// <exception cref="ArgumentException"><paramref name="format"/> is UBL; only CII can be embedded</exception>
         public static async Task SaveToPdfAsync(Stream targetPdfStream, ZUGFeRDVersion version, Profile profile, ZUGFeRDFormats format, Stream pdfSourceStream, InvoiceDescriptor descriptor, string documentTitle, string documentDescription)
         {
             await InvoiceDescriptorPdfSaver.SaveAsync(targetPdfStream, version, profile, format, pdfSourceStream, descriptor, documentTitle, documentDescription);
@@ -193,6 +204,7 @@ namespace ZUGFeRD.PDF
         /// <param name="descriptor"></param>
         /// <param name="documentTitle">Title (XMP dc:title); null or blank writes "Invoice"</param>
         /// <param name="documentDescription">Description (XMP dc:description); null or blank writes "Invoice"</param>
+        /// <exception cref="ArgumentException"><paramref name="format"/> is UBL; only CII can be embedded</exception>
         public static void SaveToPdf(Stream targetPdfStream, ZUGFeRDVersion version, Profile profile, ZUGFeRDFormats format, Stream pdfSourceStream, InvoiceDescriptor descriptor, string documentTitle, string documentDescription)
         {
             InvoiceDescriptorPdfSaver.SaveAsync(targetPdfStream, version, profile, format, pdfSourceStream, descriptor, documentTitle, documentDescription)
@@ -212,6 +224,7 @@ namespace ZUGFeRD.PDF
         /// <param name="descriptor"></param>
         /// <param name="documentTitle">Title (XMP dc:title); null or blank writes "Invoice"</param>
         /// <param name="documentDescription">Description (XMP dc:description); null or blank writes "Invoice"</param>
+        /// <exception cref="ArgumentException"><paramref name="format"/> is UBL; only CII can be embedded</exception>
         public static async Task SaveToPdfAsync(string targetPdfPath, ZUGFeRDVersion version, Profile profile, ZUGFeRDFormats format, string pdfSourcePath, InvoiceDescriptor descriptor, string documentTitle, string documentDescription)
         {
             await InvoiceDescriptorPdfSaver.SaveAsync(targetPdfPath, version, profile, format, pdfSourcePath, descriptor, documentTitle, documentDescription);
@@ -229,6 +242,7 @@ namespace ZUGFeRD.PDF
         /// <param name="descriptor"></param>
         /// <param name="documentTitle">Title (XMP dc:title); null or blank writes "Invoice"</param>
         /// <param name="documentDescription">Description (XMP dc:description); null or blank writes "Invoice"</param>
+        /// <exception cref="ArgumentException"><paramref name="format"/> is UBL; only CII can be embedded</exception>
         public static void SaveToPdf(string targetPdfPath, ZUGFeRDVersion version, Profile profile, ZUGFeRDFormats format, string pdfSourcePath, InvoiceDescriptor descriptor, string documentTitle, string documentDescription)
         {
             InvoiceDescriptorPdfSaver.SaveAsync(targetPdfPath, version, profile, format, pdfSourcePath, descriptor, documentTitle, documentDescription)

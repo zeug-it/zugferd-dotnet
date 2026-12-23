@@ -72,7 +72,7 @@ Console.WriteLine($"{fromXml.InvoiceNo} | {fromXml.Profile} | {fromXml.GrandTota
 
 ## Embed and read invoice XML in a PDF
 
-For `Version252`, use [verified PDF/A-3 preservation](docs/pdfa-preservation.md) through `SaveToPdfA3Async` with an explicit independent verifier. The older PDF methods shown below retain their existing behavior.
+For `Version252`, use [verified PDF/A-3 preservation](docs/pdfa-preservation.md) through `SaveToPdfA3Async` with an explicit independent verifier. The older PDF methods shown below reject `Version252`. All PDF methods embed CII only; `SaveToPdf` / `SaveToPdfAsync` throw an `ArgumentException` for UBL.
 
 Add `using ZUGFeRD.PDF;` with the imports above. Continue with the same invoice and supply `visual-invoice.pdf` containing its human-readable representation. The saver imports the source pages and attaches `factur-x.xml`. For ZUGFeRD 1.0, select `Version1` to attach `ZUGFeRD-invoice.xml`.
 

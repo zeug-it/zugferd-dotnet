@@ -54,6 +54,11 @@ namespace ZUGFeRD.PDF
                 throw new ArgumentNullException(nameof(descriptor));
             }
 
+            if (format == ZUGFeRDFormats.UBL)
+            {
+                throw new ArgumentException("UBL invoices cannot be embedded in a PDF: Factur-X and ZUGFeRD define only CII. Use ZUGFeRDFormats.CII.", nameof(format));
+            }
+
             if (version == ZUGFeRDVersion.Version252)
             {
                 throw new UnsupportedException("PDF output for ZUGFeRD 2.5.2 requires the opt-in SaveToPdfA3Async preservation API and an independent PDF/A verifier.");

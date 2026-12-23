@@ -93,6 +93,40 @@ namespace ZUGFeRD.PDF.Test
 
 
         [TestMethod]
+        [DataRow(Profile.XRechnung)]
+        [DataRow(Profile.Comfort)]
+        public async Task UblIsRejectedAndPreservesDestination(Profile profile)
+        {
+            InvoiceDescriptor invoice = new InvoiceProvider().CreateInvoice();
+            string source = _makeSurePathIsCrossPlatformCompatible(@"..\..\..\dummy.pdf");
+            string targetPath = Path.GetTempFileName();
+            try
+            {
+                File.WriteAllText(targetPath, "original");
+                using var target = new MemoryStream();
+                var errors = new[]
+                {
+                    await Assert.ThrowsExactlyAsync<ArgumentException>(() =>
+                        InvoicePdfProcessor.SaveToPdfAsync(targetPath, ZUGFeRDVersion.Version23, profile, ZUGFeRDFormats.UBL, source, invoice)),
+                    Assert.ThrowsExactly<ArgumentException>(() =>
+                        InvoicePdfProcessor.SaveToPdf(target, ZUGFeRDVersion.Version23, profile, ZUGFeRDFormats.UBL, new MemoryStream(File.ReadAllBytes(source)), invoice)),
+                };
+
+                foreach (ArgumentException error in errors)
+                {
+                    Assert.AreEqual("format", error.ParamName);
+                }
+                Assert.AreEqual("original", File.ReadAllText(targetPath));
+                Assert.AreEqual(0, target.Length);
+            }
+            finally
+            {
+                File.Delete(targetPath);
+            }
+        } // !UblIsRejectedAndPreservesDestination()
+
+
+        [TestMethod]
         public void EmbeddedResourceNamesMatchRootNamespace()
         {
             // InvoiceDescriptorPdfSaver loads these by exact name; a RootNamespace change would yield a null stream
