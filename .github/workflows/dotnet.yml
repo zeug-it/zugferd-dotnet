@@ -53,9 +53,11 @@ jobs:
         run: dotnet build ZUGFeRD/ZUGFeRD.csproj
       - name: Test
         run: dotnet test ZUGFeRD.Test/ZUGFeRD.Test.csproj --verbosity normal
-      # Windows only: the font tests need Arial, which is missing on the Linux runner (see issue #53)
+      # The font tests need Arial or the metric-compatible Liberation fonts; the Linux runner has neither.
+      - name: Install fonts
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends fonts-liberation
       - name: Test PDF library
-        if: runner.os == 'Windows'
         run: dotnet test ZUGFeRD.PDF.Test/ZUGFeRD.PDF.Test.csproj --verbosity normal
       - name: Test HTML renderer
         run: dotnet test ZUGFeRD.Render.Test/ZUGFeRD.Render.Test.csproj
