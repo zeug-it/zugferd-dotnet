@@ -695,28 +695,124 @@ namespace ZUGFeRD.Test
         /// Missing mandatory values raise MissingDataException naming the business term (issue 20).
         /// </summary>
         [TestMethod]
-        [DataRow("BT-112")]
-        [DataRow("BT-151")]
-        [DataRow("BT-91")]
-        public void TestMissingMandatoryValueThrows(string businessTerm)
+        [DataRow("BT-112", ZUGFeRDVersion.Version23, Profile.Comfort, ZUGFeRDFormats.CII)]
+        [DataRow("BT-151", ZUGFeRDVersion.Version23, Profile.Comfort, ZUGFeRDFormats.CII)]
+        [DataRow("BT-91", ZUGFeRDVersion.Version23, Profile.Comfort, ZUGFeRDFormats.CII)]
+        [DataRow("BT-1", ZUGFeRDVersion.Version23, Profile.Comfort, ZUGFeRDFormats.UBL)]
+        [DataRow("BT-59", ZUGFeRDVersion.Version23, Profile.Comfort, ZUGFeRDFormats.UBL)]
+        [DataRow("BT-112", ZUGFeRDVersion.Version23, Profile.Comfort, ZUGFeRDFormats.UBL)]
+        [DataRow("BT-126", ZUGFeRDVersion.Version23, Profile.Comfort, ZUGFeRDFormats.UBL)]
+        [DataRow("BT-151", ZUGFeRDVersion.Version23, Profile.Comfort, ZUGFeRDFormats.UBL)]
+        [DataRow("BT-153", ZUGFeRDVersion.Version23, Profile.Comfort, ZUGFeRDFormats.UBL)]
+        [DataRow("BT-91", ZUGFeRDVersion.Version23, Profile.XRechnung, ZUGFeRDFormats.UBL)] // BR-DE-31
+        [DataRow("BT-1", ZUGFeRDVersion.Version20, Profile.Minimum, ZUGFeRDFormats.CII)]
+        [DataRow("BT-112", ZUGFeRDVersion.Version20, Profile.Minimum, ZUGFeRDFormats.CII)]
+        [DataRow("BT-59", ZUGFeRDVersion.Version20, Profile.BasicWL, ZUGFeRDFormats.CII)]
+        [DataRow("BT-91", ZUGFeRDVersion.Version20, Profile.BasicWL, ZUGFeRDFormats.CII)]
+        [DataRow("BT-126", ZUGFeRDVersion.Version20, Profile.Basic, ZUGFeRDFormats.CII)]
+        [DataRow("BT-151", ZUGFeRDVersion.Version20, Profile.Comfort, ZUGFeRDFormats.CII)]
+        [DataRow("BT-153", ZUGFeRDVersion.Version20, Profile.Extended, ZUGFeRDFormats.CII)]
+        [DataRow("BT-1", ZUGFeRDVersion.Version1, Profile.Basic, ZUGFeRDFormats.CII)]
+        [DataRow("BT-112", ZUGFeRDVersion.Version1, Profile.Basic, ZUGFeRDFormats.CII)]
+        [DataRow("ram:Name", ZUGFeRDVersion.Version1, Profile.Basic, ZUGFeRDFormats.CII)]
+        [DataRow("BT-153", ZUGFeRDVersion.Version1, Profile.Comfort, ZUGFeRDFormats.CII)]
+        [DataRow("BT-59", ZUGFeRDVersion.Version1, Profile.Extended, ZUGFeRDFormats.CII)]
+        public void TestMissingMandatoryValueThrows(string businessTerm, ZUGFeRDVersion version, Profile profile, ZUGFeRDFormats format)
         {
             InvoiceDescriptor desc = _InvoiceProvider.CreateInvoice();
-            switch (businessTerm)
+            desc.Payee = new Party { Name = "Payee" };
+            using (MemoryStream complete = new MemoryStream())
             {
-                case "BT-112": desc.GrandTotalAmount = null; break;
-                case "BT-151": desc.TradeLineItems[0].TaxCategoryCode = null; break;
-                case "BT-91": desc.AddDebitorFinancialAccount(null, null); break;
+                desc.Save(complete, version, profile, format);
             }
 
+            _removeValue(desc, businessTerm);
+
             using MemoryStream stream = new MemoryStream();
-            MissingDataException exception = Assert.ThrowsExactly<MissingDataException>(() => desc.Save(stream, ZUGFeRDVersion.Version23, Profile.Comfort));
+            MissingDataException exception = Assert.ThrowsExactly<MissingDataException>(() => desc.Save(stream, version, profile, format));
             StringAssert.Contains(exception.Message, businessTerm);
+            Assert.AreEqual(0, stream.Length);
         } // !TestMissingMandatoryValueThrows()
 
 
         /// <summary>
+        /// Values that the format or profile does not require are not rejected (issue 20).
+        /// </summary>
+        [TestMethod]
+        [DataRow("BT-91", ZUGFeRDVersion.Version23, Profile.Comfort, ZUGFeRDFormats.UBL)] // 0..1 in EN 16931
+        [DataRow("BT-59", ZUGFeRDVersion.Version20, Profile.Minimum, ZUGFeRDFormats.CII)]
+        [DataRow("BT-91", ZUGFeRDVersion.Version20, Profile.Minimum, ZUGFeRDFormats.CII)]
+        [DataRow("BT-126", ZUGFeRDVersion.Version20, Profile.BasicWL, ZUGFeRDFormats.CII)]
+        [DataRow("BT-151", ZUGFeRDVersion.Version20, Profile.BasicWL, ZUGFeRDFormats.CII)]
+        [DataRow("BT-153", ZUGFeRDVersion.Version20, Profile.BasicWL, ZUGFeRDFormats.CII)]
+        [DataRow("BT-59", ZUGFeRDVersion.Version1, Profile.Comfort, ZUGFeRDFormats.CII)]
+        [DataRow("BT-91", ZUGFeRDVersion.Version1, Profile.Extended, ZUGFeRDFormats.CII)]
+        [DataRow("BT-126", ZUGFeRDVersion.Version1, Profile.Extended, ZUGFeRDFormats.CII)]
+        [DataRow("BT-151", ZUGFeRDVersion.Version1, Profile.Extended, ZUGFeRDFormats.CII)]
+        [DataRow("product", ZUGFeRDVersion.Version1, Profile.Extended, ZUGFeRDFormats.CII)]
+        public void TestMissingOptionalValueDoesNotThrow(string businessTerm, ZUGFeRDVersion version, Profile profile, ZUGFeRDFormats format)
+        {
+            InvoiceDescriptor desc = _InvoiceProvider.CreateInvoice();
+            desc.Payee = new Party { Name = "Payee" };
+            _removeValue(desc, businessTerm);
+
+            using MemoryStream stream = new MemoryStream();
+            desc.Save(stream, version, profile, format);
+            Assert.IsGreaterThan(0, stream.Length);
+        } // !TestMissingOptionalValueDoesNotThrow()
+
+
+        /// <summary>
+        /// ZUGFeRD 1.0 requires a document name; without <see cref="InvoiceDescriptor.Name"/> it is derived from the type (issue 20).
+        /// </summary>
+        [TestMethod]
+        [DataRow(null, InvoiceType.Invoice, "RECHNUNG")]
+        [DataRow(" ", InvoiceType.InsurersInvoice, "RECHNUNG")]
+        [DataRow(null, InvoiceType.CreditNote, "GUTSCHRIFT")]
+        [DataRow(null, InvoiceType.SelfBilledInvoice, "GUTSCHRIFT")]
+        [DataRow(null, InvoiceType.SelfBilledDebitNote, "BELASTUNGSANZEIGE")]
+        [DataRow(null, InvoiceType.DebitnoteRelatedToFinancialAdjustments, "WERTBELASTUNG")]
+        [DataRow(null, InvoiceType.PartialInvoice, "TEILRECHNUNG")]
+        [DataRow(null, InvoiceType.PrepaymentInvoice, "VORAUSZAHLUNGSRECHNUNG")]
+        [DataRow(null, InvoiceType.ProformaInvoice, "PROFORMARECHNUNG")]
+        [DataRow(null, InvoiceType.InvoiceInformation, "KEINERECHNUNG")]
+        [DataRow(null, InvoiceType.Correction, "KORREKTURRECHNUNG")]
+        [DataRow("WARENRECHNUNG", InvoiceType.Correction, "WARENRECHNUNG")] // a given name is kept
+        [DataRow("WERTERMITTLUNG", InvoiceType.PaymentValuation, "WERTERMITTLUNG")]
+        public void TestVersion1DocumentName(string? name, InvoiceType type, string expected)
+        {
+            InvoiceDescriptor desc = _InvoiceProvider.CreateInvoice();
+            desc.Name = name;
+            desc.Type = type;
+
+            using MemoryStream stream = new MemoryStream();
+            desc.Save(stream, ZUGFeRDVersion.Version1, Profile.Comfort);
+            Assert.AreEqual(expected, InvoiceDescriptor.Load(stream).Name);
+            Assert.AreEqual(name, desc.Name); // the descriptor is not changed
+        } // !TestVersion1DocumentName()
+
+
+        private static void _removeValue(InvoiceDescriptor desc, string businessTerm)
+        {
+            switch (businessTerm)
+            {
+                case "BT-1": desc.InvoiceNo = " "; break;
+                case "BT-59": desc.Payee.Name = null; break;
+                case "BT-91": desc.AddDebitorFinancialAccount(null, null); break;
+                case "BT-112": desc.GrandTotalAmount = null; break;
+                case "BT-126": desc.TradeLineItems.Add(new TradeLineItem(null) { Name = "Item", UnitCode = QuantityCodes.C62, TaxCategoryCode = TaxCategoryCodes.S, TaxPercent = 19m }); break;
+                case "BT-151": desc.TradeLineItems[0].TaxCategoryCode = null; break;
+                case "BT-153": desc.TradeLineItems[0].Name = null; break;
+                case "ram:Name": desc.Name = null; desc.Type = InvoiceType.PaymentValuation; break; // no name derivable
+                case "product": desc.TradeLineItems.Add(new TradeLineItem("99") { UnitCode = QuantityCodes.C62, TaxCategoryCode = TaxCategoryCodes.S, TaxPercent = 19m }); break;
+                default: throw new ArgumentException(businessTerm);
+            }
+        } // !_removeValue()
+
+
+        /// <summary>
         /// Optional values without content are left out instead of written as empty tags (issue 20).
-        /// BT-91 is mandatory in the CII 2.3 writer (see above), so only the other writers get a debtor account without IBAN.
+        /// BT-91 is mandatory in the CII 2.0 and 2.3 writers (see above), so only the other writers get a debtor account without IBAN.
         /// </summary>
         [TestMethod]
         [DataRow(ZUGFeRDVersion.Version1, ZUGFeRDFormats.CII)]
@@ -732,7 +828,7 @@ namespace ZUGFeRD.Test
             desc.PaymentMeans = new PaymentMeans { TypeCode = PaymentMeansTypeCodes.SEPACreditTransfer, FinancialCard = new FinancialCard() };
             desc.CreditorBankAccounts.Clear();
             desc.AddCreditorFinancialAccount(iban: null, bic: null, id: "12345678");
-            if ((version != ZUGFeRDVersion.Version23) || (format == ZUGFeRDFormats.UBL))
+            if ((version == ZUGFeRDVersion.Version1) || (format == ZUGFeRDFormats.UBL))
             {
                 desc.AddDebitorFinancialAccount(null, null);
             }
@@ -4792,6 +4888,7 @@ namespace ZUGFeRD.Test
             d.Currency = CurrencyCodes.EUR;
             d.InvoiceDate = new DateTime(2025, 11, 11);
             d.AddReceivableSpecifiedTradeAccountingAccount("BRE");
+            d.GrandTotalAmount = 0m; // BT-112 is mandatory
 
             _SetXRechnungRouting(d); // BT-10, BT-34, BT-49 are mandatory in XRechnung
             using (var stream = new MemoryStream())

@@ -50,6 +50,7 @@ namespace ZUGFeRD
             long streamPosition = stream.CanSeek ? stream.Position : 0;
 
             this._Descriptor = descriptor;
+            _validateMandatoryData();
             this._Writer = new ProfileAwareXmlTextWriter(stream, descriptor.Profile, options?.AutomaticallyCleanInvalidCharacters ?? false);
             bool isInvoice = _IsInvoiceAccordingToUBLSpecification(this._Descriptor.Type.Value);
 
@@ -631,6 +632,30 @@ namespace ZUGFeRD
             }
 
         }
+
+
+        /// <summary>
+        /// Rejects missing values that EN 16931 requires (rule IDs of the UBL binding), before anything is written.
+        /// </summary>
+        private void _validateMandatoryData()
+        {
+            _RequireInvoiceNo(this._Descriptor); // BR-02
+            _RequireGrandTotalAmount(this._Descriptor); // BR-14
+            _RequirePayeeName(this._Descriptor); // BR-17
+
+            foreach (TradeLineItem tradeLineItem in this._Descriptor.GetTradeLineItems())
+            {
+                _RequireLineID(tradeLineItem); // BR-21
+                _RequireItemName(tradeLineItem); // BR-25
+                _RequireLineTax(tradeLineItem); // BR-CO-04
+            }
+
+            // BT-91 is optional in EN 16931 and XRechnung 1.2; XRechnung 3.0 requires it (BR-DE-31). Only the first account is written.
+            if (this._Descriptor.Profile == Profile.XRechnung)
+            {
+                _RequireDebitedAccountIdentifier(this._Descriptor.GetDebitorFinancialAccounts().Take(1));
+            }
+        } // !_validateMandatoryData()
 
 
         private void _WriteDocumentLevelAllowanceCharges(ProfileAwareXmlTextWriter writer, AbstractTradeAllowanceCharge tradeAllowanceCharge)

@@ -324,7 +324,7 @@ namespace ZUGFeRD
         public string GuidelineID { get; internal set; }
 
         /// <summary>
-        /// Document name (free text)
+        /// Document name (free text). Mandatory in ZUGFeRD 1.0, where it is derived from <see cref="Type"/> when it is not set.
         /// </summary>
         public string Name { get; set; }
 

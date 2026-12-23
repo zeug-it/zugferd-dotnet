@@ -94,6 +94,99 @@ namespace ZUGFeRD
         } // !_ValidateProfile()
 
 
+        /// <summary>
+        /// Throws when the invoice number (BT-1) is missing.
+        /// </summary>
+        protected static void _RequireInvoiceNo(InvoiceDescriptor descriptor)
+        {
+            if (String.IsNullOrWhiteSpace(descriptor.InvoiceNo))
+            {
+                throw new MissingDataException("Invoice number (BT-1) is required.");
+            }
+        } // !_RequireInvoiceNo()
+
+
+        /// <summary>
+        /// Throws when a payee (BG-10) is given without name (BT-59).
+        /// </summary>
+        protected static void _RequirePayeeName(InvoiceDescriptor descriptor)
+        {
+            if ((descriptor.Payee != null) && String.IsNullOrWhiteSpace(descriptor.Payee.Name))
+            {
+                throw new MissingDataException("Payee name (BT-59) is required when a payee is set.");
+            }
+        } // !_RequirePayeeName()
+
+
+        /// <summary>
+        /// Throws when the line has no identifier (BT-126).
+        /// </summary>
+        protected static void _RequireLineID(TradeLineItem tradeLineItem)
+        {
+            if (String.IsNullOrWhiteSpace(tradeLineItem.AssociatedDocument?.LineID))
+            {
+                throw new MissingDataException($"Invoice line identifier (BT-126) is required (item {tradeLineItem.Name}).");
+            }
+        } // !_RequireLineID()
+
+
+        /// <summary>
+        /// Throws when the item name (BT-153) of the line is missing.
+        /// </summary>
+        protected static void _RequireItemName(TradeLineItem tradeLineItem)
+        {
+            if (String.IsNullOrWhiteSpace(tradeLineItem.Name))
+            {
+                throw new MissingDataException($"Item name (BT-153) is required (line {tradeLineItem.AssociatedDocument?.LineID}).");
+            }
+        } // !_RequireItemName()
+
+
+        /// <summary>
+        /// Throws when the invoice total amount with VAT (BT-112) is missing.
+        /// </summary>
+        protected static void _RequireGrandTotalAmount(InvoiceDescriptor descriptor)
+        {
+            if (!descriptor.GrandTotalAmount.HasValue)
+            {
+                throw new MissingDataException("Invoice total amount with VAT (BT-112) is required.");
+            }
+        } // !_RequireGrandTotalAmount()
+
+
+        /// <summary>
+        /// Throws when the VAT category code (BT-151) or the tax type code of the line is missing.
+        /// </summary>
+        protected static void _RequireLineTax(TradeLineItem tradeLineItem)
+        {
+            if (!tradeLineItem.TaxType.HasValue || !tradeLineItem.TaxCategoryCode.HasValue)
+            {
+                throw new MissingDataException($"Invoiced item VAT category code (BT-151) and tax type code are required (line {tradeLineItem.AssociatedDocument?.LineID}).");
+            }
+        } // !_RequireLineTax()
+
+
+        /// <summary>
+        /// Throws when one of the given debtor accounts has no IBAN (BT-91).
+        /// </summary>
+        protected static void _RequireDebitedAccountIdentifier(IEnumerable<BankAccount> debitorAccounts)
+        {
+            if (debitorAccounts.Any(account => String.IsNullOrWhiteSpace(account.IBAN)))
+            {
+                throw new MissingDataException("Debited account identifier (BT-91) is required for a debtor financial account.");
+            }
+        } // !_RequireDebitedAccountIdentifier()
+
+
+        /// <summary>
+        /// A line that only carries a note (see <see cref="InvoiceDescriptor.AddTradeLineCommentItem(string, string, string)"/>).
+        /// </summary>
+        protected static bool _IsCommentItem(TradeLineItem tradeLineItem)
+        {
+            return (tradeLineItem.AssociatedDocument?.Notes.Count > 0) && (tradeLineItem.BilledQuantity == 0) && String.IsNullOrWhiteSpace(tradeLineItem.Description);
+        } // !_IsCommentItem()
+
+
         protected void _WriteHeaderComments(ProfileAwareXmlTextWriter writer, InvoiceFormatOptions options)
         {
             if (options == null || writer == null)

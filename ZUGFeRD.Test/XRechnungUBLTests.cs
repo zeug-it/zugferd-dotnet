@@ -1698,6 +1698,7 @@ namespace ZUGFeRD.Test
                 city: "Frankfurt",
                 street: "Kundenstraße 15",
                 country: CountryCodes.DE);
+            d.GrandTotalAmount = 0m; // BT-112 is mandatory
 
             _SetXRechnungRouting(d); // BT-10, BT-34, BT-49 are mandatory in XRechnung
             using (var stream = new MemoryStream())
