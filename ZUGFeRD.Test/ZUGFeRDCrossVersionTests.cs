@@ -75,6 +75,27 @@ namespace ZUGFeRD.Test
 
 
         [TestMethod]
+        [DataRow(Profile.Minimum, "MINIMUM")]
+        [DataRow(Profile.Basic, "BASIC")]
+        [DataRow(Profile.BasicWL, "BASIC WL")]
+        [DataRow(Profile.Comfort, "EN 16931")]
+        [DataRow(Profile.Extended, "EXTENDED")]
+        public void XmpNameDoesNotDependOnTheCulture(Profile profile, string expected)
+        {
+            CultureInfo originalCulture = CultureInfo.CurrentCulture;
+            try
+            {
+                CultureInfo.CurrentCulture = new CultureInfo("tr-TR"); // ToUpper() turns i into İ
+                Assert.AreEqual(expected, profile.GetXMPName());
+            }
+            finally
+            {
+                CultureInfo.CurrentCulture = originalCulture;
+            }
+        } // !XmpNameDoesNotDependOnTheCulture()
+
+
+        [TestMethod]
         [DataRow("th-TH")]
         [DataRow("tr-TR")]
         [DataRow("fi-FI")]
