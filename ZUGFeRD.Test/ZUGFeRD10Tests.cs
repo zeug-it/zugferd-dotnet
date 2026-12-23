@@ -96,9 +96,11 @@ namespace ZUGFeRD.Test
             MemoryStream ms = new MemoryStream();
             desc.Save(ms, ZUGFeRDVersion.Version1, Profile.Comfort);
 
-            byte[] data = ms.ToArray();
-            string s = System.Text.Encoding.Default.GetString(data);
-            // TODO: Add more asserts
+            CollectionAssert.AreEqual(File.ReadAllBytes(path), ms.ToArray());
+            InvoiceDescriptor desc3 = InvoiceDescriptor.Load(ms);
+            Assert.AreEqual(desc.InvoiceNo, desc3.InvoiceNo);
+            Assert.AreEqual(desc.GrandTotalAmount, desc3.GrandTotalAmount);
+            Assert.HasCount(desc.TradeLineItems.Count, desc3.TradeLineItems);
         } // !TestStoringInvoiceViaStream()
 
 
