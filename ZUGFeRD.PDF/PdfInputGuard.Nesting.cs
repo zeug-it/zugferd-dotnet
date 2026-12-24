@@ -124,7 +124,7 @@ namespace ZUGFeRD.PDF
 
             int length = data.Length - dataStart;
             var header = new Lexer(data, dataStart);
-            if (!hasFirst && (count == null || count <= length) && (_Next(header, ref budget) != Token.Integer || _Next(header, ref budget) != Token.Integer))
+            if (!hasFirst && (count == null || count <= length) && !_StartsWithTwoNumbers(header, ref budget))
             {
                 return; // an ICC profile; as an object stream PDFsharp could not read it either
             }
@@ -158,6 +158,21 @@ namespace ZUGFeRD.PDF
                 }
             }
         } // !_CheckObjectStream()
+
+
+        /// <summary>
+        /// The second number may have any form, because /Length can cut "3.5" to "3" for PDFsharp.
+        /// The first one must be an integer, because nothing follows it if it is cut.
+        /// </summary>
+        private static bool _StartsWithTwoNumbers(Lexer lexer, ref long budget)
+        {
+            if (_Next(lexer, ref budget) != Token.Integer)
+            {
+                return false;
+            }
+            _Next(lexer, ref budget);
+            return lexer.IsNumber;
+        } // !_StartsWithTwoNumbers()
 
 
         /// <summary>
@@ -381,6 +396,9 @@ namespace ZUGFeRD.PDF
 
             internal int Value { get; private set; }
 
+            /// <summary>The last token begins like a number, even if it is not an integer</summary>
+            internal bool IsNumber { get; private set; }
+
             internal Lexer(byte[] data, int position)
             {
                 _data = data;
@@ -401,11 +419,12 @@ namespace ZUGFeRD.PDF
                 }
 
                 int first = _Current;
+                IsNumber = (first >= '0' && first <= '9') || first == '+' || first == '-' || first == '.';
                 if (first < 0)
                 {
                     return Token.Invalid;
                 }
-                if ((first >= '0' && first <= '9') || first == '+' || first == '-' || first == '.')
+                if (IsNumber)
                 {
                     return _ReadNumber();
                 }

@@ -157,6 +157,8 @@ public class PdfNestingTests
     [DataRow("/N 1/First 9", "5 300005 ")] // behind the data
     [DataRow("/N 1", "5 4 ")]
     [DataRow("/N 2147483647", "x")]
+    [DataRow("/N 1", "5 %[[[\n3.5 ")] // without /First, PDFsharp sees "3" as offset if /Length cuts the data there
+    [DataRow("/N 1", "5 3000000000 ")]
     public void RejectsInvalidHeadersOfObjectStreams(string entries, string header)
     {
         Assert.ThrowsExactly<InvalidDataException>(() => _Check($"4 0 obj <<{entries}>> stream\n{header}{_Nest(TooDeep)}\nendstream {XRefStream}"));
