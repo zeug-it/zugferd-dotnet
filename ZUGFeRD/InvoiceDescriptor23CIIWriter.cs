@@ -1420,23 +1420,31 @@ namespace ZUGFeRD
 
 
         /// <summary>
-        /// Rejects missing values for elements the XSD requires, instead of writing empty or missing tags.
+        /// Rejects missing values for elements that the XSD or Schematron requires, before anything is written.
         /// </summary>
         private void _validateMandatoryData()
         {
+            _RequireInvoiceNo(this._Descriptor); // BR-02
             _RequireGrandTotalAmount(this._Descriptor);
+
+            if (this._Descriptor.Profile != Profile.Minimum) // Minimum has neither payee nor payment means
+            {
+                _RequirePayeeName(this._Descriptor); // BR-17
+                _RequireDebitedAccountIdentifier(this._Descriptor.GetDebitorFinancialAccounts());
+            }
 
             if (this._Descriptor.Profile.In(Profile.Basic, Profile.Comfort, Profile.Extended, Profile.XRechnung1, Profile.XRechnung))
             {
+                bool isXRechnung = this._Descriptor.Profile.In(Profile.XRechnung1, Profile.XRechnung);
                 foreach (TradeLineItem tradeLineItem in this._Descriptor.GetTradeLineItems())
                 {
+                    _RequireLineID(tradeLineItem); // BR-21
+                    if (!isXRechnung || !_IsCommentItem(tradeLineItem)) // XRechnung comment lines get a default item name
+                    {
+                        _RequireItemName(tradeLineItem); // BR-25
+                    }
                     _RequireLineTax(tradeLineItem);
                 }
-            }
-
-            if (this._Descriptor.Profile != Profile.Minimum)
-            {
-                _RequireDebitedAccountIdentifier(this._Descriptor.GetDebitorFinancialAccounts());
             }
         } // !_validateMandatoryData()
 

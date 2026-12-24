@@ -698,6 +698,15 @@ namespace ZUGFeRD.Test
         [DataRow("BT-112", ZUGFeRDVersion.Version23, Profile.Comfort, ZUGFeRDFormats.CII)]
         [DataRow("BT-151", ZUGFeRDVersion.Version23, Profile.Comfort, ZUGFeRDFormats.CII)]
         [DataRow("BT-91", ZUGFeRDVersion.Version23, Profile.Comfort, ZUGFeRDFormats.CII)]
+        [DataRow("BT-1", ZUGFeRDVersion.Version23, Profile.Minimum, ZUGFeRDFormats.CII)]
+        [DataRow("BT-59", ZUGFeRDVersion.Version23, Profile.BasicWL, ZUGFeRDFormats.CII)]
+        [DataRow("BT-59", ZUGFeRDVersion.Version26, Profile.Extended, ZUGFeRDFormats.CII)]
+        [DataRow("BT-126", ZUGFeRDVersion.Version23, Profile.Basic, ZUGFeRDFormats.CII)]
+        [DataRow("BT-126", ZUGFeRDVersion.Version252, Profile.XRechnung, ZUGFeRDFormats.CII)]
+        [DataRow("BT-153", ZUGFeRDVersion.Version23, Profile.Comfort, ZUGFeRDFormats.CII)]
+        [DataRow("BT-153", ZUGFeRDVersion.Version23, Profile.XRechnung, ZUGFeRDFormats.CII)]
+        [DataRow("BT-153", ZUGFeRDVersion.Version26, Profile.Extended, ZUGFeRDFormats.CII)]
+        [DataRow("comment", ZUGFeRDVersion.Version23, Profile.Extended, ZUGFeRDFormats.CII)]
         [DataRow("BT-1", ZUGFeRDVersion.Version23, Profile.Comfort, ZUGFeRDFormats.UBL)]
         [DataRow("BT-59", ZUGFeRDVersion.Version23, Profile.Comfort, ZUGFeRDFormats.UBL)]
         [DataRow("BT-112", ZUGFeRDVersion.Version23, Profile.Comfort, ZUGFeRDFormats.UBL)]
@@ -730,7 +739,7 @@ namespace ZUGFeRD.Test
 
             using MemoryStream stream = new MemoryStream();
             MissingDataException exception = Assert.ThrowsExactly<MissingDataException>(() => desc.Save(stream, version, profile, format));
-            StringAssert.Contains(exception.Message, businessTerm);
+            StringAssert.Contains(exception.Message, businessTerm == "comment" ? "BT-153" : businessTerm);
             Assert.AreEqual(0, stream.Length);
         } // !TestMissingMandatoryValueThrows()
 
@@ -740,6 +749,10 @@ namespace ZUGFeRD.Test
         /// </summary>
         [TestMethod]
         [DataRow("BT-91", ZUGFeRDVersion.Version23, Profile.Comfort, ZUGFeRDFormats.UBL)] // 0..1 in EN 16931
+        [DataRow("BT-59", ZUGFeRDVersion.Version23, Profile.Minimum, ZUGFeRDFormats.CII)]
+        [DataRow("BT-126", ZUGFeRDVersion.Version23, Profile.BasicWL, ZUGFeRDFormats.CII)]
+        [DataRow("BT-153", ZUGFeRDVersion.Version23, Profile.BasicWL, ZUGFeRDFormats.CII)]
+        [DataRow("comment", ZUGFeRDVersion.Version23, Profile.XRechnung, ZUGFeRDFormats.CII)] // written with the default item name TEXT
         [DataRow("BT-59", ZUGFeRDVersion.Version20, Profile.Minimum, ZUGFeRDFormats.CII)]
         [DataRow("BT-91", ZUGFeRDVersion.Version20, Profile.Minimum, ZUGFeRDFormats.CII)]
         [DataRow("BT-126", ZUGFeRDVersion.Version20, Profile.BasicWL, ZUGFeRDFormats.CII)]
@@ -803,6 +816,7 @@ namespace ZUGFeRD.Test
                 case "BT-126": desc.TradeLineItems.Add(new TradeLineItem(null) { Name = "Item", UnitCode = QuantityCodes.C62, TaxCategoryCode = TaxCategoryCodes.S, TaxPercent = 19m }); break;
                 case "BT-151": desc.TradeLineItems[0].TaxCategoryCode = null; break;
                 case "BT-153": desc.TradeLineItems[0].Name = null; break;
+                case "comment": desc.AddTradeLineCommentItem("Comment without item name"); break;
                 case "ram:Name": desc.Name = null; desc.Type = InvoiceType.PaymentValuation; break; // no name derivable
                 case "product": desc.TradeLineItems.Add(new TradeLineItem("99") { UnitCode = QuantityCodes.C62, TaxCategoryCode = TaxCategoryCodes.S, TaxPercent = 19m }); break;
                 default: throw new ArgumentException(businessTerm);
@@ -1916,12 +1930,12 @@ namespace ZUGFeRD.Test
             fileStream.Close();
 
             // Modifiy trade line settlement data
-            TradeLineItem item0 = originalInvoiceDescriptor.AddTradeLineItem(name: String.Empty, 20.0m, QuantityCodes.C62, taxType: TaxTypes.VAT, categoryCode: TaxCategoryCodes.S, taxPercent: 19m);
+            TradeLineItem item0 = originalInvoiceDescriptor.AddTradeLineItem(name: "Item", 20.0m, QuantityCodes.C62, taxType: TaxTypes.VAT, categoryCode: TaxCategoryCodes.S, taxPercent: 19m);
 
             item0.AddApplicableProductCharacteristic("Description_1_1", "Value_1_1");
             item0.AddApplicableProductCharacteristic("Description_1_2", "Value_1_2");
 
-            TradeLineItem item1 = originalInvoiceDescriptor.AddTradeLineItem(name: String.Empty, 30.0m, QuantityCodes.C62, taxType: TaxTypes.VAT, categoryCode: TaxCategoryCodes.S, taxPercent: 19m);
+            TradeLineItem item1 = originalInvoiceDescriptor.AddTradeLineItem(name: "Item", 30.0m, QuantityCodes.C62, taxType: TaxTypes.VAT, categoryCode: TaxCategoryCodes.S, taxPercent: 19m);
             item1.AddApplicableProductCharacteristic("Description_2_1", "Value_2_1");
             item1.AddApplicableProductCharacteristic("Description_2_2", "Value_2_2");
 
@@ -1962,14 +1976,14 @@ namespace ZUGFeRD.Test
 
             // Modifiy trade line settlement data
             originalInvoiceDescriptor.AddTradeLineItem(
-                name: String.Empty,
+                name: "Item",
                 netUnitPrice: 0m,
                 QuantityCodes.C62, taxType: TaxTypes.VAT, categoryCode: TaxCategoryCodes.S, taxPercent: 19m,
                 billingPeriodStart: new DateTime(2020, 1, 1),
                 billingPeriodEnd: new DateTime(2021, 1, 1));
 
             originalInvoiceDescriptor.AddTradeLineItem(
-                name: String.Empty,
+                name: "Item",
                 netUnitPrice: 0m,
                 QuantityCodes.C62, taxType: TaxTypes.VAT, categoryCode: TaxCategoryCodes.S, taxPercent: 19m,
                 billingPeriodStart: new DateTime(2021, 1, 1),
@@ -2009,7 +2023,7 @@ namespace ZUGFeRD.Test
 
             // Modifiy trade line settlement data
             originalInvoiceDescriptor.AddTradeLineItem(
-                name: String.Empty,
+                name: "Item",
                 netUnitPrice: 0m,
                 QuantityCodes.C62, taxType: TaxTypes.VAT, categoryCode: TaxCategoryCodes.S, taxPercent: 19m,
                 billedQuantity: 10);
@@ -2040,7 +2054,7 @@ namespace ZUGFeRD.Test
             fileStream.Close();
 
             // Modifiy trade line settlement data
-            originalInvoiceDescriptor.AddTradeLineItem(name: String.Empty, netUnitPrice: 0m, QuantityCodes.C62, taxType: TaxTypes.VAT, categoryCode: TaxCategoryCodes.S, taxPercent: 19m)
+            originalInvoiceDescriptor.AddTradeLineItem(name: "Item", netUnitPrice: 0m, QuantityCodes.C62, taxType: TaxTypes.VAT, categoryCode: TaxCategoryCodes.S, taxPercent: 19m)
                 .SetChargeFreeQuantity(10, QuantityCodes.C62)
                 .SetPackageQuantity(20, QuantityCodes.C62);
 
@@ -2073,7 +2087,7 @@ namespace ZUGFeRD.Test
             fileStream.Close();
 
             // Modifiy trade line settlement data
-            originalInvoiceDescriptor.AddTradeLineItem(name: String.Empty, netUnitPrice: 25, QuantityCodes.C62, taxType: TaxTypes.VAT, categoryCode: TaxCategoryCodes.S, taxPercent: 19m);
+            originalInvoiceDescriptor.AddTradeLineItem(name: "Item", netUnitPrice: 25, QuantityCodes.C62, taxType: TaxTypes.VAT, categoryCode: TaxCategoryCodes.S, taxPercent: 19m);
 
             originalInvoiceDescriptor.IsTest = false;
 
@@ -2149,8 +2163,8 @@ namespace ZUGFeRD.Test
             // Modifiy trade line settlement data
             originalInvoiceDescriptor.TradeLineItems.RemoveAll(_ => true);
 
-            originalInvoiceDescriptor.AddTradeLineCommentItem(lineID: "2", comment: "Comment_2");
-            originalInvoiceDescriptor.AddTradeLineCommentItem(lineID: "3", comment: "Comment_3");
+            originalInvoiceDescriptor.AddTradeLineCommentItem(lineID: "2", comment: "Comment_2", name: "TEXT");
+            originalInvoiceDescriptor.AddTradeLineCommentItem(lineID: "3", comment: "Comment_3", name: "TEXT");
             originalInvoiceDescriptor.IsTest = false;
 
             using (var memoryStream = new MemoryStream())
