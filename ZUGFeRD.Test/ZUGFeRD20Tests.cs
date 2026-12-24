@@ -1006,5 +1006,25 @@ namespace ZUGFeRD.Test
             Assert.AreEqual(desc.SellerContact.EmailAddress, loaded.SellerContact?.EmailAddress);
             Assert.AreEqual("invoicer@example.org", loaded.InvoicerContact?.EmailAddress);
         } // !TestReaderReadsReferencedDocumentUriAndContactsOf20Extended()
+
+
+        /// <summary>
+        /// Charge-free and package quantity keep their units when a 2.0 invoice is loaded (issue 225).
+        /// </summary>
+        [TestMethod]
+        public void TestChargeFreeAndPackageUnitRoundTrip()
+        {
+            InvoiceDescriptor desc = _InvoiceProvider.CreateInvoice();
+            desc.TradeLineItems[0].SetChargeFreeQuantity(2m, QuantityCodes.KGM).SetPackageQuantity(3m, QuantityCodes.XCT);
+
+            using MemoryStream stream = new();
+            desc.Save(stream, ZUGFeRDVersion.Version20, Profile.Extended);
+            TradeLineItem loaded = InvoiceDescriptor.Load(stream).TradeLineItems[0];
+
+            Assert.AreEqual(2m, loaded.ChargeFreeQuantity);
+            Assert.AreEqual(QuantityCodes.KGM, loaded.ChargeFreeUnitCode);
+            Assert.AreEqual(3m, loaded.PackageQuantity);
+            Assert.AreEqual(QuantityCodes.XCT, loaded.PackageUnitCode);
+        } // !TestChargeFreeAndPackageUnitRoundTrip()
     }
 }
