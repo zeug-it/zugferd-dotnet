@@ -207,16 +207,9 @@ namespace ZUGFeRD.PDF
         {
             dataStart = 0;
             const string keyword = "stream";
-            if (i + keyword.Length > pdf.Length)
+            if (!_IsKeyword(pdf, i, keyword))
             {
                 return false;
-            }
-            for (int k = 0; k < keyword.Length; k++)
-            {
-                if (pdf[i + k] != keyword[k])
-                {
-                    return false;
-                }
             }
 
             // PDFsharp also accepts white-space other than an end of line; extra candidates are harmless,
@@ -228,6 +221,23 @@ namespace ZUGFeRD.PDF
             }
             return true;
         } // !_IsStreamKeyword()
+
+
+        private static bool _IsKeyword(byte[] pdf, int i, string keyword)
+        {
+            if (i + keyword.Length > pdf.Length)
+            {
+                return false;
+            }
+            for (int k = 0; k < keyword.Length; k++)
+            {
+                if (pdf[i + k] != keyword[k])
+                {
+                    return false;
+                }
+            }
+            return true;
+        } // !_IsKeyword()
 
 
         private static bool _IsWhiteSpace(byte b)
