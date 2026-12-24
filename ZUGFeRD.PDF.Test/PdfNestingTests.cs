@@ -113,6 +113,23 @@ public class PdfNestingTests
 
 
     [TestMethod]
+    public void AnEncryptEntryDoesNotDisableTheCheckOfObjectStreams()
+    {
+        string deep = $"4 0 obj <</N 1/First 4>> stream\n5 0 {_Nest(TooDeep)}\nendstream ";
+
+        // in an ordinary object the entry means nothing
+        _AssertRejected("7 0 obj <</Encrypt 8 0 R>> endobj " + deep + XRefStream);
+        // otherwise the object stream may be encrypted and cannot be checked
+        foreach (string encrypted in new[] { "trailer <</Encrypt 8 0 R>> " + deep + XRefStream, deep + XRefStream.Replace("/W", "/Encrypt 8 0 R/W") })
+        {
+            var error = Assert.ThrowsExactly<NotSupportedException>(() => _Check(encrypted));
+            Assert.AreEqual("Encrypted PDFs with object streams are not supported.", error.Message);
+        }
+        _Check("trailer <</Encrypt 8 0 R>> " + XRefStream); // no object stream
+    }
+
+
+    [TestMethod]
     [DataRow("/Filter/LZWDecode")]
     [DataRow("/Filter[/AHx/FlateDecode]")]
     [DataRow("/Filter 7 0 R")]

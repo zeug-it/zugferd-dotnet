@@ -39,7 +39,7 @@ namespace ZUGFeRD.PDF
         /// PDFsharp starts parsing only behind an "obj" or "trailer" keyword and at the offsets listed in object streams,
         /// so every such position is checked, wherever it occurs. The bytes read are limited because objects may overlap.
         /// </summary>
-        /// <remarks>shortcut: object streams of encrypted PDFs are not checked; decrypt them here if untrusted encrypted PDFs must be accepted.</remarks>
+        /// <remarks>shortcut: encrypted PDFs with object streams are rejected; decrypt the object streams here if such PDFs must be accepted.</remarks>
         internal static void CheckNesting(byte[] pdf)
         {
             long budget = 2L * pdf.Length + 1024 * 1024;
@@ -48,7 +48,8 @@ namespace ZUGFeRD.PDF
             bool isEncrypted = false;
             for (int i = 0; i < pdf.Length; i++)
             {
-                int start = i + (_IsKeyword(pdf, i, "obj") ? 3 : _IsKeyword(pdf, i, "trailer") ? 7 : 0);
+                bool isTrailer = _IsKeyword(pdf, i, "trailer");
+                int start = i + (isTrailer ? 7 : _IsKeyword(pdf, i, "obj") ? 3 : 0);
                 if (start == i)
                 {
                     continue;
@@ -61,10 +62,13 @@ namespace ZUGFeRD.PDF
                     continue;
                 }
 
-                isEncrypted |= entries.ContainsKey("Encrypt");
+                // PDFsharp reads /Encrypt only from trailers and cross-reference streams
+                isEncrypted |= isTrailer && entries.ContainsKey("Encrypt");
                 if (entries.Count > 0 && _Next(lexer, ref budget) == Token.Keyword && lexer.Text == "stream")
                 {
-                    hasCrossReferenceStream |= entries.ContainsKey("W");
+                    bool isCrossReferenceStream = entries.ContainsKey("W");
+                    hasCrossReferenceStream |= isCrossReferenceStream;
+                    isEncrypted |= isCrossReferenceStream && entries.ContainsKey("Encrypt");
                     if (entries.ContainsKey("N")) // required in object streams, but also used by ICC profiles
                     {
                         objectStreams.Add(new KeyValuePair<int, Dictionary<string, int>>(lexer.FindStreamStart(), entries));
@@ -72,9 +76,13 @@ namespace ZUGFeRD.PDF
                 }
             }
 
-            if (!hasCrossReferenceStream || isEncrypted)
+            if (!hasCrossReferenceStream || objectStreams.Count == 0)
             {
                 return; // only a cross-reference stream can refer to object streams
+            }
+            if (isEncrypted)
+            {
+                throw new NotSupportedException("Encrypted PDFs with object streams are not supported.");
             }
 
             long remaining = InvoicePdfProcessor.MaxDecodedPdfSize;

@@ -140,7 +140,7 @@ namespace ZUGFeRD.PDF
         /// Saves the invoice to a file.
         ///
         /// The invoice PDF is saved to the targetPath. The ZUGFeRD/ Factur-X or XRechnung invoice is embedded into the source PDF file.
-        /// The output is never encrypted (PDF/A forbids it); source PDFs that need a password to open throw a <see cref="SaveFailedException"/>.
+        /// The output is never encrypted (PDF/A forbids it); source PDFs that need a password to open, and encrypted ones with object streams, throw a <see cref="SaveFailedException"/>.
         /// </summary>
         /// <param name="targetPdfPath"></param>
         /// <param name="version"></param>
@@ -161,7 +161,7 @@ namespace ZUGFeRD.PDF
         /// Saves the invoice to a file.
         ///
         /// The invoice PDF is saved to the targetPath. The ZUGFeRD/ Factur-X or XRechnung invoice is embedded into the source PDF file.
-        /// The output is never encrypted (PDF/A forbids it); source PDFs that need a password to open throw a <see cref="SaveFailedException"/>.
+        /// The output is never encrypted (PDF/A forbids it); source PDFs that need a password to open, and encrypted ones with object streams, throw a <see cref="SaveFailedException"/>.
         /// </summary>
         /// <param name="targetPdfPath"></param>
         /// <param name="version"></param>
