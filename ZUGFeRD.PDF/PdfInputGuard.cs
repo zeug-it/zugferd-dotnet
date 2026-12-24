@@ -26,7 +26,8 @@ namespace ZUGFeRD.PDF
     /// <summary>
     /// Checks the raw bytes of an untrusted PDF before PDFsharp opens it. PDFsharp decodes every object stream
     /// and cross-reference stream completely into memory while opening a document and offers no limit for that,
-    /// so a tiny PDF could otherwise allocate gigabytes (decompression bomb).
+    /// so a tiny PDF could otherwise allocate gigabytes (decompression bomb). The checks catch only known cases and
+    /// limit the decoded bytes, not the memory of the objects PDFsharp builds from them (see #235 to #239 and #243 to #246).
     /// </summary>
     internal static partial class PdfInputGuard
     {
@@ -63,8 +64,10 @@ namespace ZUGFeRD.PDF
         /// Scans every name and every stream in the raw bytes, including bytes inside other streams, because
         /// PDFsharp finds objects by offset and a sequential parser could be led astray.
         /// Streams inside object streams are not found here, because their dictionaries may be compressed;
-        /// CheckNesting() rejects them, so both checks are needed. PDFsharp ignores indirect /Filter values and raw deflate data without zlib header, so every stream PDFsharp
-        /// inflates starts with a zlib header after a stream keyword and optional white-space.
+        /// CheckNesting() rejects them, so both checks are needed.
+        /// Only data with a valid zlib header behind a stream keyword and optional white-space is counted. PDFsharp skips the
+        /// two header bytes without checking them, so it also inflates streams that are not counted here;
+        /// CheckNesting() counts such object streams, but not such cross-reference streams (#236).
         /// The compressed bytes read for all candidates together are limited to twice the PDF size plus 1 MiB,
         /// because candidates may overlap and deflate data can consume input without producing output.
         /// </summary>
@@ -117,7 +120,7 @@ namespace ZUGFeRD.PDF
                 case "LZWDecode": case "LZW": // no LZW decoder in the framework; PDF/A-2 and PDF/A-3 forbid it
                 case "ASCIIHexDecode": case "AHx": // ASCII filters in front of FlateDecode hide the zlib header from this scan
                 case "ASCII85Decode": case "A85":
-                    // RunLengthDecode is not listed: PDFsharp 1.3.0 does not implement it, and "/RL" occurs by chance in binary data
+                    // RunLengthDecode is not listed: PDFsharp 1.4.0 does not implement it, and "/RL" occurs by chance in binary data
                     throw new NotSupportedException($"PDFs with {name} filters are not supported.");
             }
         } // !_CheckName()
@@ -214,7 +217,7 @@ namespace ZUGFeRD.PDF
             }
 
             // PDFsharp also accepts white-space other than an end of line; extra candidates are harmless,
-            // because no white-space byte can start a zlib header
+            // because no white-space byte can start a valid zlib header
             dataStart = i + keyword.Length;
             while (dataStart < pdf.Length && _IsWhiteSpace(pdf[dataStart]))
             {
