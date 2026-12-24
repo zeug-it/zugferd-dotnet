@@ -250,7 +250,7 @@ InvoiceDescriptor desc = await InvoicePdfProcessor.LoadFromPdfAsync("invoice.pdf
 InvoiceDescriptor desc = InvoicePdfProcessor.LoadFromPdf("invoice.pdf");
 ```
 
-Loading checks untrusted input before PDFsharp parses it: PDFs larger than `InvoicePdfProcessor.MaxPdfSize` (100 MiB) or with FlateDecode streams that decode to more than `InvoicePdfProcessor.MaxDecodedPdfSize` (100 MiB in total) throw an `InvalidDataException`; encrypted PDFs and PDFs with LZWDecode, ASCIIHexDecode or ASCII85Decode filters throw a `NotSupportedException`, because those streams cannot be checked (PDF/A-3 forbids encryption and LZWDecode; the ASCII filters are allowed there but rare). Both limits can be changed. Peak memory while loading can still be a few times the decoded size, so run PDFs from untrusted sources in a memory-limited process.
+Loading checks untrusted input before PDFsharp parses it: PDFs larger than `InvoicePdfProcessor.MaxPdfSize` (100 MiB) or with FlateDecode streams that decode to more than `InvoicePdfProcessor.MaxDecodedPdfSize` (100 MiB in total) throw an `InvalidDataException`; encrypted PDFs and PDFs with LZWDecode, ASCIIHexDecode or ASCII85Decode filters throw a `NotSupportedException`, because those streams cannot be checked (PDF/A-3 forbids encryption and LZWDecode; the ASCII filters are allowed there but rare). Both limits can be changed. They do not limit the peak memory; see [PDFs from untrusted sources](#pdfs-from-untrusted-sources).
 
 Converting a PDF file to a ZUGFeRD PDF/A-3b is almost as simple. A document title and description for the PDF metadata can be passed as additional last arguments; both default to "Invoice". The accessible level 3a is not claimed, because the source pages are not tagged.
 
@@ -273,3 +273,35 @@ PDF/A requires every font to be embedded. `SaveToPdf` embeds missing fonts from 
 - Not supported: composite (Type0) fonts, `Symbol` and `ZapfDingbats`, fonts with CFF outlines, font collections (`.ttc`), and fonts whose licence forbids embedding.
 
 If a used font cannot be embedded, `SaveToPdf` throws a `SaveFailedException` that names the font and the reason, and writes nothing. Embed all fonts in the source PDF to avoid this, or install the missing fonts; typical Linux container images contain none. Fonts that are only listed in the PDF but not used are ignored, because PDF/A does not require them.
+
+## PDFs from untrusted sources
+
+`ZUGFeRD.PDF` parses PDFs inside your process with PDFsharp-extended 1.4.0. This applies to `LoadFromPdf`, `SaveToPdf` (and their async versions) and `SaveToPdfA3Async`. A crafted PDF can
+
+- end the process with a stack overflow, which .NET code cannot catch,
+- keep a thread busy for hours or forever; a timeout around the call does not stop the parser,
+- use gigabytes of memory, even if the file has only a few hundred bytes.
+
+The built-in checks run before PDFsharp opens the file and catch only known cases:
+
+- All methods above reject PDFs that nest arrays and dictionaries deeper than 256 levels.
+- `LoadFromPdf` and `SaveToPdfA3Async` apply `MaxPdfSize` and `MaxDecodedPdfSize` and reject every encrypted PDF.
+- `SaveToPdf` does not apply `MaxPdfSize` and applies `MaxDecodedPdfSize` only to object streams. It rejects encrypted PDFs with object streams (typical for PDF 1.5 and later), even if they open without a password, because their nesting cannot be checked. Other encrypted PDFs that open without a password are accepted.
+
+`LoadFromPdf` and `SaveToPdfA3Async` throw an `InvalidDataException` or a `NotSupportedException` for these cases, `SaveToPdf` a `SaveFailedException`.
+
+`MaxDecodedPdfSize` limits the decoded bytes, not the memory for the objects that PDFsharp builds from them. With many small objects, about 110 times the decoded size was measured (8 MB decoded, 930 MB of memory).
+
+**Recommendation:** process PDFs from untrusted sources in a separate process with a memory limit and a time limit, for example a worker process in a container with a memory limit, in a cgroup (Linux) or in a job object (Windows). End the worker when the time is up, and treat a crash as a rejected PDF. An API for process isolation is planned for 2.1.0; version 2.0.0 does not contain one.
+
+Known open problems:
+
+- [#235](https://github.com/zeug-it/zugferd-dotnet/issues/235): a deeply nested page tree crashes `SaveToPdf` with a stack overflow.
+- [#236](https://github.com/zeug-it/zugferd-dotnet/issues/236): cross-reference streams with an invalid zlib header bypass `MaxDecodedPdfSize`.
+- [#237](https://github.com/zeug-it/zugferd-dotnet/issues/237): an unterminated hex string at the end of the file makes `LoadFromPdf` hang.
+- [#238](https://github.com/zeug-it/zugferd-dotnet/issues/238): a long chain of indirect `/Length` values crashes the process with a stack overflow.
+- [#239](https://github.com/zeug-it/zugferd-dotnet/issues/239): a `/Prev` entry that points to its own cross-reference table causes an endless loop.
+- [#243](https://github.com/zeug-it/zugferd-dotnet/issues/243): a cross-reference stream with `/W [0 0 0]` and a huge `/Index` exhausts the memory.
+- [#244](https://github.com/zeug-it/zugferd-dotnet/issues/244): overlapping uncompressed streams make the memory use grow quadratically.
+- [#245](https://github.com/zeug-it/zugferd-dotnet/issues/245): many cross-reference entries that point to one long comment keep the CPU busy for hours.
+- [#246](https://github.com/zeug-it/zugferd-dotnet/issues/246): `MaxDecodedPdfSize` does not limit the memory of the object tree.

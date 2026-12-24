@@ -55,8 +55,20 @@ repair files or resolve XML external entities. A timeout/cancellation attempts t
 terminate the process tree and bounds waiting for termination. If temporary-file
 cleanup fails during another error, that original error is retained and its
 `Data["VeraPdfTemporaryDirectory"]` identifies the directory requiring cleanup.
-Run untrusted PDF parsers under operating-system resource limits where needed;
-process deadlines do not impose an operating-system memory limit.
+The timeout covers only the veraPDF process and does not impose an operating-system
+memory limit.
+
+## Untrusted source PDFs
+
+`SaveToPdfA3Async` checks and parses the source in your process: PDFsharp-extended
+1.4.0 opens it after the verifier has accepted it. A crafted PDF can crash the
+process with a stack overflow that cannot be caught, hang, or use excessive memory
+and CPU time. The cancellation token does not interrupt the parser. Encrypted PDFs
+and PDFs that nest arrays and dictionaries deeper than 256 levels are rejected
+before the verifier is called, but these checks catch only known cases. Process
+untrusted PDFs in a separate process with memory and time limits; an API for process
+isolation is planned for 2.1.0. Details and the open issues:
+[PDFs from untrusted sources](getting-started.md#pdfs-from-untrusted-sources).
 
 ## Packaging and limits
 

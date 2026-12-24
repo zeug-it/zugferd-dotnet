@@ -84,6 +84,8 @@ var fromPdf = InvoicePdfProcessor.LoadFromPdf("hybrid-invoice.pdf");
 Console.WriteLine($"{fromPdf.InvoiceNo} | {fromPdf.Profile} | {fromPdf.GrandTotalAmount} {fromPdf.Currency}");
 ```
 
+> **Untrusted PDFs:** PDFs are parsed in your process, and a crafted file can crash or block it. Process PDFs from untrusted sources in a separate process with memory and time limits; see [PDFs from untrusted sources](docs/getting-started.md#pdfs-from-untrusted-sources).
+
 ## Repository layout and development
 
 | Project | Purpose |

@@ -35,6 +35,16 @@ using static PdfSharp.Pdf.PdfDictionary;
 
 namespace ZUGFeRD.PDF
 {
+    /// <summary>
+    /// Reads invoices from PDF files and embeds invoices in PDF files.
+    /// </summary>
+    /// <remarks>
+    /// All methods parse PDFs in the calling process with PDFsharp. A crafted PDF can end the process with a stack
+    /// overflow, which cannot be caught, hang, or use excessive memory and CPU time. The checks before parsing
+    /// (nesting depth, <see cref="MaxPdfSize"/>, <see cref="MaxDecodedPdfSize"/>) catch only known cases.
+    /// Process PDFs from untrusted sources in a separate process with memory and time limits.
+    /// Details and known problems: docs/getting-started.md, section "PDFs from untrusted sources".
+    /// </remarks>
     public class InvoicePdfProcessor
     {
         /// <summary>
@@ -46,21 +56,22 @@ namespace ZUGFeRD.PDF
 
 
         /// <summary>
-        /// Maximum size in bytes of a PDF passed to the LoadFromPdf methods (default 100 MiB).
-        /// Larger input throws an <see cref="InvalidDataException"/> before it is parsed.
+        /// Maximum size in bytes of a PDF passed to the LoadFromPdf methods or SaveToPdfA3Async (default 100 MiB).
+        /// Larger input throws an <see cref="InvalidDataException"/> before it is parsed. The SaveToPdf methods do not apply this limit.
         /// </summary>
         public static long MaxPdfSize { get; set; } = 100L * 1024 * 1024;
 
 
         /// <summary>
         /// Maximum total decoded size in bytes of all FlateDecode streams in a PDF passed to the LoadFromPdf
-        /// methods (default 100 MiB). PDFsharp decodes object streams completely while opening a document, so the
-        /// LoadFromPdf methods check this limit on the raw bytes first and throw an <see cref="InvalidDataException"/>
+        /// methods or SaveToPdfA3Async (default 100 MiB). PDFsharp decodes object streams completely while opening a document, so
+        /// these methods check this limit on the raw bytes first and throw an <see cref="InvalidDataException"/>
         /// when it is exceeded; they also reject encrypted PDFs and LZWDecode, ASCIIHexDecode and
         /// ASCII85Decode filters with a <see cref="NotSupportedException"/>, because those streams cannot be checked.
         /// The SaveToPdf methods apply this limit only to object streams.
-        /// Peak memory while loading can still be a few times this value, so run untrusted PDFs in a
-        /// memory-limited process if that matters.
+        /// This value does not limit the peak memory: the objects that PDFsharp builds from the decoded data need
+        /// much more, up to about 110 times the decoded size measured with many small objects. Cross-reference
+        /// streams with an invalid zlib header are not counted. Process untrusted PDFs in a separate process with a memory limit.
         /// </summary>
         public static long MaxDecodedPdfSize { get; set; } = 100L * 1024 * 1024;
 
@@ -75,6 +86,7 @@ namespace ZUGFeRD.PDF
         /// name trees and unambiguous known invoice attachments are supported; forms, signatures, PDF/UA claims,
         /// legacy ZUGFeRD XMP schemas and files associated outside the catalog are rejected.
         /// PDF/A validation does not validate the invoice XML or its agreement with the visible invoice.
+        /// The source is parsed in the calling process, and the cancellation token does not interrupt the parser; for untrusted PDFs see the remarks of <see cref="InvoicePdfProcessor"/>.
         /// </remarks>
         public static Task SaveToPdfA3Async(Stream targetPdfStream, ZUGFeRDVersion version, Profile profile,
             ZUGFeRDFormats format, Stream pdfSourceStream, InvoiceDescriptor descriptor, IPdfA3Verifier verifier,
@@ -84,12 +96,24 @@ namespace ZUGFeRD.PDF
         }
 
 
+        /// <summary>
+        /// Loads the invoice from the XML embedded in the PDF. Returns null if the associated files contain no invoice XML with a known name.
+        /// </summary>
+        /// <remarks>The PDF is parsed in the calling process; for untrusted PDFs see the remarks of <see cref="InvoicePdfProcessor"/>.</remarks>
+        /// <exception cref="InvalidDataException">The PDF exceeds a size limit, nests arrays and dictionaries deeper than 256 levels or is damaged</exception>
+        /// <exception cref="NotSupportedException">The PDF is encrypted or uses a filter that cannot be checked</exception>
         public static async Task<InvoiceDescriptor> LoadFromPdfAsync(Stream pdfStream)
         {
             return await InvoiceDescriptorPdfLoader.LoadAsync(pdfStream);
         } // !LoadFromPdfAsync()
 
 
+        /// <summary>
+        /// Loads the invoice from the XML embedded in the PDF. Returns null if the associated files contain no invoice XML with a known name.
+        /// </summary>
+        /// <remarks>The PDF is parsed in the calling process; for untrusted PDFs see the remarks of <see cref="InvoicePdfProcessor"/>.</remarks>
+        /// <exception cref="InvalidDataException">The PDF exceeds a size limit, nests arrays and dictionaries deeper than 256 levels or is damaged</exception>
+        /// <exception cref="NotSupportedException">The PDF is encrypted or uses a filter that cannot be checked</exception>
         public static InvoiceDescriptor LoadFromPdf(Stream pdfStream)
         {
             return InvoiceDescriptorPdfLoader.LoadAsync(pdfStream)
@@ -98,12 +122,24 @@ namespace ZUGFeRD.PDF
         } // !LoadFromPdf()
 
 
+        /// <summary>
+        /// Loads the invoice from the XML embedded in the PDF. Returns null if the associated files contain no invoice XML with a known name.
+        /// </summary>
+        /// <remarks>The PDF is parsed in the calling process; for untrusted PDFs see the remarks of <see cref="InvoicePdfProcessor"/>.</remarks>
+        /// <exception cref="InvalidDataException">The PDF exceeds a size limit, nests arrays and dictionaries deeper than 256 levels or is damaged</exception>
+        /// <exception cref="NotSupportedException">The PDF is encrypted or uses a filter that cannot be checked</exception>
         public static async Task<InvoiceDescriptor> LoadFromPdfAsync(string pdfPath)
         {
             return await InvoiceDescriptorPdfLoader.LoadAsync(pdfPath);
         } // !LoadFromPdfAsync()
 
 
+        /// <summary>
+        /// Loads the invoice from the XML embedded in the PDF. Returns null if the associated files contain no invoice XML with a known name.
+        /// </summary>
+        /// <remarks>The PDF is parsed in the calling process; for untrusted PDFs see the remarks of <see cref="InvoicePdfProcessor"/>.</remarks>
+        /// <exception cref="InvalidDataException">The PDF exceeds a size limit, nests arrays and dictionaries deeper than 256 levels or is damaged</exception>
+        /// <exception cref="NotSupportedException">The PDF is encrypted or uses a filter that cannot be checked</exception>
         public static InvoiceDescriptor LoadFromPdf(string pdfPath)
         {
             return InvoiceDescriptorPdfLoader.LoadAsync(pdfPath)
@@ -115,8 +151,9 @@ namespace ZUGFeRD.PDF
         /// <summary>
         /// Embeds the invoice as CII XML into the source PDF and writes the result to the target stream.
         /// </summary>
+        /// <remarks>The source PDF is parsed in the calling process; for untrusted PDFs see the remarks of <see cref="InvoicePdfProcessor"/>.</remarks>
         /// <exception cref="ArgumentException"><paramref name="format"/> is UBL; only CII can be embedded</exception>
-        /// <exception cref="SaveFailedException">The source PDF cannot be read, or a font used in it cannot be embedded; the message names the font and the reason</exception>
+        /// <exception cref="SaveFailedException">The source PDF cannot be read, is encrypted and has object streams, nests arrays and dictionaries deeper than 256 levels, or a font used in it cannot be embedded; the message names the font and the reason</exception>
         public static async Task SaveToPdfAsync(Stream targetPdfStream, ZUGFeRDVersion version, Profile profile, ZUGFeRDFormats format, Stream pdfSourceStream, InvoiceDescriptor descriptor)
         {
             await InvoiceDescriptorPdfSaver.SaveAsync(targetPdfStream, version, profile, format, pdfSourceStream, descriptor);
@@ -126,8 +163,9 @@ namespace ZUGFeRD.PDF
         /// <summary>
         /// Embeds the invoice as CII XML into the source PDF and writes the result to the target stream.
         /// </summary>
+        /// <remarks>The source PDF is parsed in the calling process; for untrusted PDFs see the remarks of <see cref="InvoicePdfProcessor"/>.</remarks>
         /// <exception cref="ArgumentException"><paramref name="format"/> is UBL; only CII can be embedded</exception>
-        /// <exception cref="SaveFailedException">The source PDF cannot be read, or a font used in it cannot be embedded; the message names the font and the reason</exception>
+        /// <exception cref="SaveFailedException">The source PDF cannot be read, is encrypted and has object streams, nests arrays and dictionaries deeper than 256 levels, or a font used in it cannot be embedded; the message names the font and the reason</exception>
         public static void SaveToPdf(Stream targetPdfStream, ZUGFeRDVersion version, Profile profile, ZUGFeRDFormats format, Stream pdfSourceStream, InvoiceDescriptor descriptor)
         {
             InvoiceDescriptorPdfSaver.SaveAsync(targetPdfStream, version, profile, format, pdfSourceStream, descriptor)
@@ -149,8 +187,9 @@ namespace ZUGFeRD.PDF
         /// <param name="pdfSourcePath"></param>
         /// <param name="descriptor"></param>
         /// <returns></returns>
+        /// <remarks>The source PDF is parsed in the calling process; for untrusted PDFs see the remarks of <see cref="InvoicePdfProcessor"/>.</remarks>
         /// <exception cref="ArgumentException"><paramref name="format"/> is UBL; only CII can be embedded</exception>
-        /// <exception cref="SaveFailedException">The source PDF cannot be read, or a font used in it cannot be embedded; the message names the font and the reason</exception>
+        /// <exception cref="SaveFailedException">The source PDF cannot be read, is encrypted and has object streams, nests arrays and dictionaries deeper than 256 levels, or a font used in it cannot be embedded; the message names the font and the reason</exception>
         public static async Task SaveToPdfAsync(string targetPdfPath, ZUGFeRDVersion version, Profile profile, ZUGFeRDFormats format, string pdfSourcePath, InvoiceDescriptor descriptor)
         {
             await InvoiceDescriptorPdfSaver.SaveAsync(targetPdfPath, version, profile, format, pdfSourcePath, descriptor);
@@ -170,8 +209,9 @@ namespace ZUGFeRD.PDF
         /// <param name="pdfSourcePath"></param>
         /// <param name="descriptor"></param>
         /// <returns></returns>
+        /// <remarks>The source PDF is parsed in the calling process; for untrusted PDFs see the remarks of <see cref="InvoicePdfProcessor"/>.</remarks>
         /// <exception cref="ArgumentException"><paramref name="format"/> is UBL; only CII can be embedded</exception>
-        /// <exception cref="SaveFailedException">The source PDF cannot be read, or a font used in it cannot be embedded; the message names the font and the reason</exception>
+        /// <exception cref="SaveFailedException">The source PDF cannot be read, is encrypted and has object streams, nests arrays and dictionaries deeper than 256 levels, or a font used in it cannot be embedded; the message names the font and the reason</exception>
         public static void SaveToPdf(string targetPdfPath, ZUGFeRDVersion version, Profile profile, ZUGFeRDFormats format, string pdfSourcePath, InvoiceDescriptor descriptor)
         {
             InvoiceDescriptorPdfSaver.SaveAsync(targetPdfPath, version, profile, format, pdfSourcePath, descriptor)
@@ -191,8 +231,9 @@ namespace ZUGFeRD.PDF
         /// <param name="descriptor"></param>
         /// <param name="documentTitle">Title (XMP dc:title); null or blank writes "Invoice"</param>
         /// <param name="documentDescription">Description (XMP dc:description); null or blank writes "Invoice"</param>
+        /// <remarks>The source PDF is parsed in the calling process; for untrusted PDFs see the remarks of <see cref="InvoicePdfProcessor"/>.</remarks>
         /// <exception cref="ArgumentException"><paramref name="format"/> is UBL; only CII can be embedded</exception>
-        /// <exception cref="SaveFailedException">The source PDF cannot be read, or a font used in it cannot be embedded; the message names the font and the reason</exception>
+        /// <exception cref="SaveFailedException">The source PDF cannot be read, is encrypted and has object streams, nests arrays and dictionaries deeper than 256 levels, or a font used in it cannot be embedded; the message names the font and the reason</exception>
         public static async Task SaveToPdfAsync(Stream targetPdfStream, ZUGFeRDVersion version, Profile profile, ZUGFeRDFormats format, Stream pdfSourceStream, InvoiceDescriptor descriptor, string documentTitle, string documentDescription)
         {
             await InvoiceDescriptorPdfSaver.SaveAsync(targetPdfStream, version, profile, format, pdfSourceStream, descriptor, documentTitle, documentDescription);
@@ -210,8 +251,9 @@ namespace ZUGFeRD.PDF
         /// <param name="descriptor"></param>
         /// <param name="documentTitle">Title (XMP dc:title); null or blank writes "Invoice"</param>
         /// <param name="documentDescription">Description (XMP dc:description); null or blank writes "Invoice"</param>
+        /// <remarks>The source PDF is parsed in the calling process; for untrusted PDFs see the remarks of <see cref="InvoicePdfProcessor"/>.</remarks>
         /// <exception cref="ArgumentException"><paramref name="format"/> is UBL; only CII can be embedded</exception>
-        /// <exception cref="SaveFailedException">The source PDF cannot be read, or a font used in it cannot be embedded; the message names the font and the reason</exception>
+        /// <exception cref="SaveFailedException">The source PDF cannot be read, is encrypted and has object streams, nests arrays and dictionaries deeper than 256 levels, or a font used in it cannot be embedded; the message names the font and the reason</exception>
         public static void SaveToPdf(Stream targetPdfStream, ZUGFeRDVersion version, Profile profile, ZUGFeRDFormats format, Stream pdfSourceStream, InvoiceDescriptor descriptor, string documentTitle, string documentDescription)
         {
             InvoiceDescriptorPdfSaver.SaveAsync(targetPdfStream, version, profile, format, pdfSourceStream, descriptor, documentTitle, documentDescription)
@@ -231,8 +273,9 @@ namespace ZUGFeRD.PDF
         /// <param name="descriptor"></param>
         /// <param name="documentTitle">Title (XMP dc:title); null or blank writes "Invoice"</param>
         /// <param name="documentDescription">Description (XMP dc:description); null or blank writes "Invoice"</param>
+        /// <remarks>The source PDF is parsed in the calling process; for untrusted PDFs see the remarks of <see cref="InvoicePdfProcessor"/>.</remarks>
         /// <exception cref="ArgumentException"><paramref name="format"/> is UBL; only CII can be embedded</exception>
-        /// <exception cref="SaveFailedException">The source PDF cannot be read, or a font used in it cannot be embedded; the message names the font and the reason</exception>
+        /// <exception cref="SaveFailedException">The source PDF cannot be read, is encrypted and has object streams, nests arrays and dictionaries deeper than 256 levels, or a font used in it cannot be embedded; the message names the font and the reason</exception>
         public static async Task SaveToPdfAsync(string targetPdfPath, ZUGFeRDVersion version, Profile profile, ZUGFeRDFormats format, string pdfSourcePath, InvoiceDescriptor descriptor, string documentTitle, string documentDescription)
         {
             await InvoiceDescriptorPdfSaver.SaveAsync(targetPdfPath, version, profile, format, pdfSourcePath, descriptor, documentTitle, documentDescription);
@@ -250,8 +293,9 @@ namespace ZUGFeRD.PDF
         /// <param name="descriptor"></param>
         /// <param name="documentTitle">Title (XMP dc:title); null or blank writes "Invoice"</param>
         /// <param name="documentDescription">Description (XMP dc:description); null or blank writes "Invoice"</param>
+        /// <remarks>The source PDF is parsed in the calling process; for untrusted PDFs see the remarks of <see cref="InvoicePdfProcessor"/>.</remarks>
         /// <exception cref="ArgumentException"><paramref name="format"/> is UBL; only CII can be embedded</exception>
-        /// <exception cref="SaveFailedException">The source PDF cannot be read, or a font used in it cannot be embedded; the message names the font and the reason</exception>
+        /// <exception cref="SaveFailedException">The source PDF cannot be read, is encrypted and has object streams, nests arrays and dictionaries deeper than 256 levels, or a font used in it cannot be embedded; the message names the font and the reason</exception>
         public static void SaveToPdf(string targetPdfPath, ZUGFeRDVersion version, Profile profile, ZUGFeRDFormats format, string pdfSourcePath, InvoiceDescriptor descriptor, string documentTitle, string documentDescription)
         {
             InvoiceDescriptorPdfSaver.SaveAsync(targetPdfPath, version, profile, format, pdfSourcePath, descriptor, documentTitle, documentDescription)
