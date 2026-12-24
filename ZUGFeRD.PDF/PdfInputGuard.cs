@@ -61,7 +61,7 @@ namespace ZUGFeRD.PDF
         /// <summary>
         /// Scans every name and every stream in the raw bytes, including bytes inside other streams, because
         /// PDFsharp finds objects by offset and a sequential parser could be led astray.
-        /// Stream dictionaries are never compressed (streams cannot live in object streams), and PDFsharp
+        /// Stream dictionaries are never compressed (CheckNesting() rejects streams in object streams), and PDFsharp
         /// ignores indirect /Filter values and raw deflate data without zlib header, so every stream PDFsharp
         /// inflates starts with a zlib header after a stream keyword and optional white-space.
         /// The compressed bytes read for all candidates together are limited to twice the PDF size plus 1 MiB,

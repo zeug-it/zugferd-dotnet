@@ -20,6 +20,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
+using System.Linq;
 using System.Text;
 
 namespace ZUGFeRD.PDF
@@ -96,14 +97,20 @@ namespace ZUGFeRD.PDF
         } // !CheckNesting()
 
 
+        /// <summary>
+        /// Checks the objects in a stream with an /N entry. The data is read to its natural end, but PDFsharp may stop
+        /// earlier because of /Length. That cannot hide an object: the objects must start behind the whole header, so
+        /// PDFsharp reads either the same offsets or, if the header is cut, one behind the end of its data.
+        /// </summary>
         private static void _CheckObjectStream(byte[] pdf, int dataStart, Dictionary<string, int> entries, BudgetedInput input, ref long remaining, ref long budget)
         {
-            int count = _ReadInteger(pdf, entries["N"]);
-            int first = entries.TryGetValue("First", out int firstPosition) ? _ReadInteger(pdf, firstPosition) : 0;
+            int? count = _ReadInteger(pdf, entries["N"]);
+            bool hasFirst = entries.TryGetValue("First", out int firstPosition);
+            int? first = hasFirst ? _ReadInteger(pdf, firstPosition) : 0;
             int layers = entries.TryGetValue("Filter", out int filterPosition) ? _CountFlateLayers(pdf, filterPosition) : 0;
-            if (layers > 0 && entries.TryGetValue("DecodeParms", out int parmsPosition) && !_IsNull(pdf, parmsPosition))
+            if (layers > 0 && entries.TryGetValue("DecodeParms", out int parmsPosition))
             {
-                throw new NotSupportedException("PDFs with decode parameters for object streams are not supported.");
+                _CheckDecodeParms(pdf, parmsPosition, layers, ref budget);
             }
 
             byte[] data = pdf;
@@ -115,22 +122,39 @@ namespace ZUGFeRD.PDF
                 budget += 2L * data.Length;
             }
 
-            var offsets = new HashSet<int>();
+            int length = data.Length - dataStart;
             var header = new Lexer(data, dataStart);
-            for (int i = 0; i < count; i++)
+            if (!hasFirst && (count == null || count <= length) && (_Next(header, ref budget) != Token.Integer || _Next(header, ref budget) != Token.Integer))
             {
-                if (_Next(header, ref budget) != Token.Integer || _Next(header, ref budget) != Token.Integer)
-                {
-                    return; // no object stream; PDFsharp cannot open the PDF if it is used as one
-                }
-                offsets.Add(unchecked(header.Value + first));
+                return; // an ICC profile; as an object stream PDFsharp could not read it either
+            }
+            if (count == null || first == null)
+            {
+                throw new NotSupportedException("PDFs with indirect or invalid values in object streams are not supported.");
             }
 
-            foreach (int offset in offsets)
+            var offsets = new HashSet<long>();
+            header = new Lexer(data, dataStart);
+            for (int i = 0; i < count; i++)
             {
-                if (offset >= 0 && offset < data.Length - dataStart)
+                if (_Next(header, ref budget) != Token.Integer || _Next(header, ref budget) != Token.Integer || header.Value < 0)
                 {
-                    _CheckObject(new Lexer(data, dataStart + offset), null, ref budget);
+                    throw new InvalidDataException("The header of an object stream in the PDF is invalid.");
+                }
+                offsets.Add((long)first.Value + header.Value);
+            }
+            if (offsets.Count > 0 && (header.Position - dataStart > first || offsets.Max() >= length))
+            {
+                throw new InvalidDataException("The object offsets of an object stream in the PDF are invalid.");
+            }
+
+            foreach (long offset in offsets)
+            {
+                var lexer = new Lexer(data, dataStart + (int)offset);
+                if (_CheckObject(lexer, null, ref budget) && _Next(lexer, ref budget) == Token.Keyword && lexer.Text == "stream")
+                {
+                    // forbidden (ISO 32000-1, 7.5.7), but PDFsharp reads it, even as another object stream
+                    throw new NotSupportedException("PDFs with streams inside object streams are not supported.");
                 }
             }
         } // !_CheckObjectStream()
@@ -204,18 +228,18 @@ namespace ZUGFeRD.PDF
         } // !_Next()
 
 
-        private static int _ReadInteger(byte[] pdf, int position)
+        /// <summary>
+        /// Returns null for anything else than a direct integer.
+        /// </summary>
+        private static int? _ReadInteger(byte[] pdf, int position)
         {
             var lexer = new Lexer(pdf, position);
-            if (lexer.Next() == Token.Integer)
+            if (lexer.Next() != Token.Integer)
             {
-                int value = lexer.Value;
-                if (lexer.Next() != Token.Integer) // otherwise an indirect value like "5 0 R"
-                {
-                    return value;
-                }
+                return null;
             }
-            throw new NotSupportedException("PDFs with indirect or invalid values in object streams are not supported.");
+            int value = lexer.Value;
+            return lexer.Next() == Token.Integer ? (int?)null : value; // two integers begin a reference like "5 0 R"
         } // !_ReadInteger()
 
 
@@ -259,6 +283,43 @@ namespace ZUGFeRD.PDF
         } // !_CountFlateLayers()
 
 
+        /// <summary>
+        /// Accepts only parameters that do not change the data: null and dictionaries without predictor.
+        /// </summary>
+        private static void _CheckDecodeParms(byte[] pdf, int position, int layers, ref long budget)
+        {
+            var lexer = new Lexer(pdf, position);
+            bool isArray = new Lexer(pdf, position).Next() == Token.BeginArray;
+            if (isArray)
+            {
+                lexer.Next();
+            }
+
+            int count = 0;
+            while (isArray ? new Lexer(pdf, lexer.Position).Next() != Token.Close : count == 0)
+            {
+                count++;
+                if (_IsNull(pdf, lexer.Position))
+                {
+                    lexer.Next();
+                    continue;
+                }
+
+                var parms = new Dictionary<string, int>(StringComparer.Ordinal);
+                if (!_CheckObject(lexer, parms, ref budget) || (parms.TryGetValue("Predictor", out int predictor) && _ReadInteger(pdf, predictor) != 1))
+                {
+                    throw new NotSupportedException("PDFs with decode parameters for object streams are not supported.");
+                }
+            }
+
+            if (isArray && count != layers)
+            {
+                // PDFsharp does not decode the data in this case
+                throw new NotSupportedException("PDFs with different numbers of filters and decode parameters for object streams are not supported.");
+            }
+        } // !_CheckDecodeParms()
+
+
         private static byte[] _InflateLayers(BudgetedInput input, int layers, ref long remaining)
         {
             Stream source = input;
@@ -271,7 +332,14 @@ namespace ZUGFeRD.PDF
                 using (var inflated = new DeflateStream(source, CompressionMode.Decompress, leaveOpen: true))
                 using (var result = new MemoryStream())
                 {
-                    CopyBounded(inflated, result, ref remaining);
+                    try
+                    {
+                        CopyBounded(inflated, result, ref remaining);
+                    }
+                    catch (InvalidDataException ex)
+                    {
+                        throw new InvalidDataException("The compressed data of an object stream or ICC profile in the PDF is damaged.", ex);
+                    }
                     data = result.ToArray();
                 }
                 if (remaining < 0 || input.Remaining < 0)
@@ -437,7 +505,7 @@ namespace ZUGFeRD.PDF
                 {
                     if (_Current != '.')
                     {
-                        value = Math.Min(value * 10 + _Current - '0', int.MaxValue + 1L);
+                        value = Math.Min(value * 10 + _Current - '0', int.MaxValue + 2L);
                     }
                     else if (hasPoint)
                     {
@@ -449,11 +517,12 @@ namespace ZUGFeRD.PDF
                     }
                 }
 
-                if (hasPoint || value > int.MaxValue)
+                value = isNegative ? -value : value;
+                if (hasPoint || value > int.MaxValue || value < int.MinValue)
                 {
                     return Token.Other;
                 }
-                Value = (int)(isNegative ? -value : value);
+                Value = (int)value;
                 return Token.Integer;
             } // !_ReadNumber()
 

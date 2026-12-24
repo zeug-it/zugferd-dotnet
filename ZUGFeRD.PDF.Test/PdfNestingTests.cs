@@ -130,10 +130,70 @@ public class PdfNestingTests
 
 
     [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void RejectsStreamsInsideObjectStreams(bool compressed)
+    {
+        // PDFsharp opens the inner stream as another object stream
+        string inner = $"<</N 1/First 4/Length 999>> stream\n6 0 {_Nest(TooDeep)}\nendstream";
+        string data = "5 0 " + inner;
+        if (compressed)
+        {
+            data = Encoding.Latin1.GetString(Filtering.FlateDecode.Encode(Encoding.Latin1.GetBytes(data)));
+        }
+
+        var error = Assert.ThrowsExactly<NotSupportedException>(() => _Check($"4 0 obj <</N 1/First 4{(compressed ? "/Filter/FlateDecode" : "")}>> stream\n{data}\nendstream {XRefStream}"));
+
+        StringAssert.Contains(error.Message, "streams inside object streams");
+    }
+
+
+    [TestMethod]
+    [DataRow("/N 2/First 18", "6 -2147483648 5 0 ")] // the smallest integer
+    [DataRow("/N 2/First 18", "6 -2147483649 5 0 ")]
+    [DataRow("/N 2/First 6", "6 /A 5 0 ")]
+    [DataRow("/N 1/First -299997", "5 3000001 ")] // PDFsharp sees "5 300000" and offset 3 if /Length cuts the compressed data there
+    [DataRow("/N 1/First 5", "5 300005 ")] // the header is longer
+    [DataRow("/N 1/First 9", "5 300005 ")] // behind the data
+    [DataRow("/N 1", "5 4 ")]
+    [DataRow("/N 2147483647", "x")]
+    public void RejectsInvalidHeadersOfObjectStreams(string entries, string header)
+    {
+        Assert.ThrowsExactly<InvalidDataException>(() => _Check($"4 0 obj <<{entries}>> stream\n{header}{_Nest(TooDeep)}\nendstream {XRefStream}"));
+    }
+
+
+    [TestMethod]
+    [DataRow("/N 3/DecodeParms[null]")]
+    [DataRow("/N 3/DecodeParms[<</Predictor 1/Columns 4>>]")]
+    [DataRow("/N 3/DecodeParms<</Predictor 1>>")]
+    [DataRow("/N 7 0 R")]
+    public void AcceptsIccProfiles(string entries)
+    {
+        // the profile size 0x3030 begins like the header of an object stream
+        string profile = Encoding.Latin1.GetString(Filtering.FlateDecode.Encode(Encoding.Latin1.GetBytes("\0\0\u0030\u0030ADBE\u0002\u0010\0\0mntrRGB XYZ ")));
+
+        _Check($"4 0 obj <<{entries}/Filter[/FlateDecode]>> stream\n{profile}\nendstream {XRefStream}");
+    }
+
+
+    [TestMethod]
+    public void ReportsDamagedCompressedData()
+    {
+        var error = Assert.ThrowsExactly<InvalidDataException>(() => _Check($"4 0 obj <</N 3/Filter/FlateDecode>> stream\nx\u009C\u00FF\u00FF\u00FF\u00FF\nendstream {XRefStream}"));
+
+        Assert.AreEqual("The compressed data of an object stream or ICC profile in the PDF is damaged.", error.Message);
+    }
+
+
+    [TestMethod]
     [DataRow("/Filter/LZWDecode")]
     [DataRow("/Filter[/AHx/FlateDecode]")]
     [DataRow("/Filter 7 0 R")]
     [DataRow("/Filter/FlateDecode/DecodeParms<</Predictor 12>>")]
+    [DataRow("/Filter/FlateDecode/DecodeParms<</Predictor 7 0 R>>")]
+    [DataRow("/Filter/FlateDecode/DecodeParms 7 0 R")]
+    [DataRow("/Filter[/FlateDecode]/DecodeParms[null null]")] // PDFsharp does not decode the data then
     [DataRow("/First 7 0 R")]
     public void RejectsObjectStreamsThatCannotBeChecked(string entries)
     {
