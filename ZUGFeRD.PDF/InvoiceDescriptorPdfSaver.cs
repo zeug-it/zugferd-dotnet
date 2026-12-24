@@ -135,6 +135,15 @@ namespace ZUGFeRD.PDF
             PdfDocument inputDocument;
             try
             {
+                if (pdfStream.CanSeek) // PDFsharp rejects other streams and always reads from the start
+                {
+                    var copy = new MemoryStream();
+                    pdfStream.Position = 0;
+                    pdfStream.CopyTo(copy);
+                    byte[] pdf = copy.ToArray();
+                    PdfInputGuard.CheckNesting(pdf);
+                    pdfStream = new MemoryStream(pdf, writable: false);
+                }
                 inputDocument = PdfReader.Open(pdfStream, PdfDocumentOpenMode.Import);
             }
             catch (Exception ex)

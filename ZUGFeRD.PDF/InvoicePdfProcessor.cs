@@ -58,6 +58,7 @@ namespace ZUGFeRD.PDF
         /// LoadFromPdf methods check this limit on the raw bytes first and throw an <see cref="InvalidDataException"/>
         /// when it is exceeded; they also reject encrypted PDFs and LZWDecode, ASCIIHexDecode and
         /// ASCII85Decode filters with a <see cref="NotSupportedException"/>, because those streams cannot be checked.
+        /// The SaveToPdf methods apply this limit only to object streams.
         /// Peak memory while loading can still be a few times this value, so run untrusted PDFs in a
         /// memory-limited process if that matters.
         /// </summary>
@@ -139,7 +140,7 @@ namespace ZUGFeRD.PDF
         /// Saves the invoice to a file.
         ///
         /// The invoice PDF is saved to the targetPath. The ZUGFeRD/ Factur-X or XRechnung invoice is embedded into the source PDF file.
-        /// The output is never encrypted (PDF/A forbids it); source PDFs that need a password to open throw a <see cref="SaveFailedException"/>.
+        /// The output is never encrypted (PDF/A forbids it); source PDFs that need a password to open, and encrypted ones with object streams, throw a <see cref="SaveFailedException"/>.
         /// </summary>
         /// <param name="targetPdfPath"></param>
         /// <param name="version"></param>
@@ -160,7 +161,7 @@ namespace ZUGFeRD.PDF
         /// Saves the invoice to a file.
         ///
         /// The invoice PDF is saved to the targetPath. The ZUGFeRD/ Factur-X or XRechnung invoice is embedded into the source PDF file.
-        /// The output is never encrypted (PDF/A forbids it); source PDFs that need a password to open throw a <see cref="SaveFailedException"/>.
+        /// The output is never encrypted (PDF/A forbids it); source PDFs that need a password to open, and encrypted ones with object streams, throw a <see cref="SaveFailedException"/>.
         /// </summary>
         /// <param name="targetPdfPath"></param>
         /// <param name="version"></param>

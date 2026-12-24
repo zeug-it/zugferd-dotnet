@@ -28,7 +28,7 @@ namespace ZUGFeRD.PDF
     /// and cross-reference stream completely into memory while opening a document and offers no limit for that,
     /// so a tiny PDF could otherwise allocate gigabytes (decompression bomb).
     /// </summary>
-    internal static class PdfInputGuard
+    internal static partial class PdfInputGuard
     {
         // PDFsharp decodes nested FlateDecode filters as well; real PDFs never nest deeper
         private const int MaxFlateLayers = 4;
@@ -37,7 +37,7 @@ namespace ZUGFeRD.PDF
         /// <summary>
         /// Reads the PDF (at most <see cref="InvoicePdfProcessor.MaxPdfSize"/> bytes) and rejects it when the
         /// zlib streams in it inflate to more than <see cref="InvoicePdfProcessor.MaxDecodedPdfSize"/> bytes in total,
-        /// when it is encrypted or when it uses LZWDecode, ASCIIHexDecode or ASCII85Decode.
+        /// when it is encrypted, when it uses LZWDecode, ASCIIHexDecode or ASCII85Decode or when <see cref="CheckNesting"/> rejects it.
         /// </summary>
         internal static byte[] ReadChecked(Stream pdfStream)
         {
@@ -53,6 +53,7 @@ namespace ZUGFeRD.PDF
 
                 byte[] bytes = pdf.ToArray();
                 Check(bytes, InvoicePdfProcessor.MaxDecodedPdfSize);
+                CheckNesting(bytes);
                 return bytes;
             }
         } // !ReadChecked()
@@ -61,8 +62,8 @@ namespace ZUGFeRD.PDF
         /// <summary>
         /// Scans every name and every stream in the raw bytes, including bytes inside other streams, because
         /// PDFsharp finds objects by offset and a sequential parser could be led astray.
-        /// Stream dictionaries are never compressed (streams cannot live in object streams), and PDFsharp
-        /// ignores indirect /Filter values and raw deflate data without zlib header, so every stream PDFsharp
+        /// Streams inside object streams are not found here, because their dictionaries may be compressed;
+        /// CheckNesting() rejects them, so both checks are needed. PDFsharp ignores indirect /Filter values and raw deflate data without zlib header, so every stream PDFsharp
         /// inflates starts with a zlib header after a stream keyword and optional white-space.
         /// The compressed bytes read for all candidates together are limited to twice the PDF size plus 1 MiB,
         /// because candidates may overlap and deflate data can consume input without producing output.
@@ -207,16 +208,9 @@ namespace ZUGFeRD.PDF
         {
             dataStart = 0;
             const string keyword = "stream";
-            if (i + keyword.Length > pdf.Length)
+            if (!_IsKeyword(pdf, i, keyword))
             {
                 return false;
-            }
-            for (int k = 0; k < keyword.Length; k++)
-            {
-                if (pdf[i + k] != keyword[k])
-                {
-                    return false;
-                }
             }
 
             // PDFsharp also accepts white-space other than an end of line; extra candidates are harmless,
@@ -228,6 +222,23 @@ namespace ZUGFeRD.PDF
             }
             return true;
         } // !_IsStreamKeyword()
+
+
+        private static bool _IsKeyword(byte[] pdf, int i, string keyword)
+        {
+            if (i + keyword.Length > pdf.Length)
+            {
+                return false;
+            }
+            for (int k = 0; k < keyword.Length; k++)
+            {
+                if (pdf[i + k] != keyword[k])
+                {
+                    return false;
+                }
+            }
+            return true;
+        } // !_IsKeyword()
 
 
         private static bool _IsWhiteSpace(byte b)

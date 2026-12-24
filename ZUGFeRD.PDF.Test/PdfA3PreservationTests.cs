@@ -92,6 +92,24 @@ public sealed class PdfA3PreservationTests
     }
 
     [TestMethod]
+    public async Task RejectsDeepNestingBeforeVerifierAndPdfSharp()
+    {
+        int depth = PdfInputGuard.MaxNestingDepth; // the catalog is one more level
+        using var source = ModifyFixture(document => document.Internals.Catalog.Elements["/Nested"] =
+            new PdfLiteral(new string('[', depth) + new string(']', depth)));
+        using var target = new MemoryStream();
+        var verifier = new ProbeVerifier(true);
+
+        var error = await Assert.ThrowsExactlyAsync<InvalidDataException>(() => InvoicePdfProcessor.SaveToPdfA3Async(
+            target, ZUGFeRDVersion.Version252, Profile.Basic, ZUGFeRDFormats.CII, source,
+            new InvoiceProvider().CreateInvoice(), verifier));
+
+        StringAssert.Contains(error.Message, "deeper than 256 levels");
+        Assert.AreEqual(0, verifier.Calls);
+        Assert.AreEqual(0L, target.Length);
+    }
+
+    [TestMethod]
     public async Task SuccessfulExportReplacesEntireSeekableDestination()
     {
         using var source = File.OpenRead(Fixture);
