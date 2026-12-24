@@ -84,6 +84,63 @@ public class FontEmbedderTests
 
 
     [TestMethod]
+    [DataRow("/Type", null)]
+    [DataRow("/Type", "/Foo")]
+    [DataRow("/FontFile2", "null")]
+    [DataRow("/FontFile2", "99 0 R")] // object does not exist
+    [DataRow("/FontFile2", "<< >>")] // no stream
+    public async Task ThrowsForAFontThatOnlyLooksEmbedded(string key, string? value)
+    {
+        foreach (string subtype in new[] { "TrueType", "Type0" })
+        {
+            using var target = new MemoryStream();
+            MemoryStream source = _SetEntry(_CreatePdf(subtype, "NoSuchFont", hasDescriptor: true), key, value);
+
+            var error = await Assert.ThrowsExactlyAsync<SaveFailedException>(() => _SaveAsync(source, target), subtype);
+
+            StringAssert.Contains(error.Message, "'NoSuchFont'");
+            Assert.AreEqual(0, target.Length);
+        }
+    }
+
+
+    [TestMethod]
+    [DataRow("/Type", null)]
+    [DataRow("/FontFile2", "null")]
+    [DataRow("/FontFile2", "99 0 R")]
+    [DataRow("/FontFile", "null")]
+    public async Task EmbedsAFontThatOnlyLooksEmbedded(string key, string? value)
+    {
+        foreach (string encoding in new[] { "WinAnsiEncoding", "MacRomanEncoding" })
+        {
+            byte[] output = await _SaveAsync(_SetEntry(_CreatePdf("TrueType", "ArialMT", hasDescriptor: true, encoding: encoding), key, value));
+
+            using var document = PdfReader.Open(new MemoryStream(output), PdfDocumentOpenMode.Import);
+            PdfDictionary font = _GetFont(document.Pages[0].Resources);
+            Assert.AreEqual("/Font", font.Elements.GetName("/Type"));
+            Assert.IsGreaterThan(0, font.Elements.GetDictionary("/FontDescriptor")!.Elements.GetDictionary("/FontFile2")!.Stream.Length);
+            if (encoding == "WinAnsiEncoding") // the other font keeps its entries, and the test PDF has no /Widths
+            {
+                await _AssertPdfA3Async(output);
+            }
+        }
+    }
+
+
+    [TestMethod]
+    [DataRow("null")]
+    [DataRow("[ ]")]
+    public async Task ThrowsForACompositeFontWithoutDescendant(string descendants)
+    {
+        MemoryStream source = _SetEntry(_CreatePdf("Type0", "ArialMT", hasDescriptor: true), "/DescendantFonts", descendants);
+
+        var error = await Assert.ThrowsExactlyAsync<SaveFailedException>(() => _SaveAsync(source));
+
+        StringAssert.Contains(error.Message, "'ArialMT' (Type0)");
+    }
+
+
+    [TestMethod]
     public void ReportsAMissingFontOnAMachineWithoutFonts()
     {
         using var document = PdfReader.Open(_CreatePdf("Type1", "Helvetica", hasDescriptor: false), PdfDocumentOpenMode.Modify);
@@ -379,6 +436,32 @@ public class FontEmbedderTests
     public void CandidateNamesKeepTheStyle(string baseFont, string expected)
     {
         CollectionAssert.Contains(FontEmbedder.GetCandidateNames(baseFont).ToList(), expected);
+    }
+
+
+    /// <summary>
+    /// Changes an entry of the fonts, or of the font descriptors for /FontFile and /FontFile2. Without a value the entry is removed.
+    /// </summary>
+    private static MemoryStream _SetEntry(MemoryStream source, string key, string? value)
+    {
+        using var document = PdfReader.Open(source, PdfDocumentOpenMode.Modify);
+        string type = key.StartsWith("/FontFile") ? "/FontDescriptor" : "/Font";
+        foreach (PdfDictionary dictionary in document.Internals.GetAllObjects().OfType<PdfDictionary>().Where(item => item.Elements.GetName("/Type") == type))
+        {
+            if (value == null)
+            {
+                dictionary.Elements.Remove(key);
+            }
+            else if (key != "/DescendantFonts" || dictionary.Elements.ContainsKey(key))
+            {
+                dictionary.Elements[key] = new PdfLiteral(value);
+            }
+        }
+
+        var stream = new MemoryStream();
+        document.Save(stream, false);
+        stream.Position = 0;
+        return stream;
     }
 
 

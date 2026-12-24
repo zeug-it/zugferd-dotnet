@@ -77,8 +77,9 @@ namespace ZUGFeRD.PDF
             foreach (PdfDictionary font in _FindFonts(document).ToList())
             {
                 string subtype = font.Elements.GetName("/Subtype");
-                PdfDictionary descriptor = font.Elements.GetDictionary("/FontDescriptor");
-                if (subtype == "/Type0" || subtype == "/Type3" || _HasFontProgram(descriptor))
+                PdfDictionary descriptor = _Resolve(font.Elements["/FontDescriptor"]) as PdfDictionary;
+                font.Elements.SetName("/Type", "/Font"); // PDF/A requires the entry (ISO 19005-3, 6.2.11.2)
+                if (subtype == "/Type3" || _HasFontProgram(descriptor) || (subtype == "/Type0" && _HasCidFont(font)))
                 {
                     continue; // the program of a Type0 font belongs to its descendant font, Type3 glyphs are part of the PDF
                 }
@@ -115,7 +116,7 @@ namespace ZUGFeRD.PDF
 
         private static void _Embed(PdfDocument document, PdfDictionary font, string subtype, PdfDictionary descriptor, string baseFont, Func<IEnumerable<InstalledFont>> getInstalledFonts, Dictionary<string, PdfDictionary> embeddedFonts, Dictionary<string, PdfReference> embeddedFiles)
         {
-            if (subtype.StartsWith("/CIDFont", StringComparison.Ordinal))
+            if (subtype == "/Type0" || subtype.StartsWith("/CIDFont", StringComparison.Ordinal))
             {
                 // the text consists of glyph numbers of the original font file; an installed version may number them differently
                 throw new NotSupportedException("composite fonts cannot be replaced by an installed font.");
@@ -262,11 +263,37 @@ namespace ZUGFeRD.PDF
 
         private static bool _HasFontProgram(PdfDictionary descriptor)
         {
-            return descriptor != null &&
-                (descriptor.Elements.ContainsKey("/FontFile") ||
-                 descriptor.Elements.ContainsKey("/FontFile2") ||
-                 descriptor.Elements.ContainsKey("/FontFile3"));
+            // the entry may be null or refer to an object that does not exist
+            return descriptor != null && new[] { "/FontFile", "/FontFile2", "/FontFile3" }
+                .Any(key => (_Resolve(descriptor.Elements[key]) as PdfDictionary)?.Stream?.Length > 0);
         } // !_HasFontProgram()
+
+
+        private static bool _HasCidFont(PdfDictionary font)
+        {
+            PdfItem descendants = _Resolve(font.Elements["/DescendantFonts"]);
+            var descendant = (descendants is PdfArray array ? _Resolve(array.Elements.FirstOrDefault()) : descendants) as PdfDictionary; // the array has one element
+            return descendant != null && descendant.Elements.GetName("/Subtype").StartsWith("/CIDFont", StringComparison.Ordinal);
+        } // !_HasCidFont()
+
+
+        private static void _AddDescendantFonts(HashSet<PdfDictionary> fonts, Action checkTime)
+        {
+            var visited = new HashSet<PdfItem>(); // the PDF may share one array many times
+            foreach (PdfDictionary font in fonts.ToList())
+            {
+                checkTime();
+                PdfItem descendants = _Resolve(font.Elements["/DescendantFonts"]);
+                if (descendants is PdfArray array && visited.Add(array))
+                {
+                    fonts.UnionWith(array.Elements.Select(_Resolve).OfType<PdfDictionary>());
+                }
+                else if (descendants is PdfDictionary descendant) // invalid, but viewers and validators accept it
+                {
+                    fonts.Add(descendant);
+                }
+            }
+        } // !_AddDescendantFonts()
 
 
         private static bool _IsWinAnsiEncoded(PdfDictionary font)
@@ -312,47 +339,20 @@ namespace ZUGFeRD.PDF
 
         private static HashSet<PdfDictionary> _FindUsedFonts(PdfDocument document, Action checkTime)
         {
-            var usedFonts = new HashSet<PdfItem>();
-            var namedFonts = new List<KeyValuePair<string, PdfItem>>();
-            var visited = new HashSet<PdfItem>(); // the PDF may share one object many times
-            foreach (PdfDictionary dictionary in _FindDictionaries(document))
+            var fonts = new List<KeyValuePair<string, PdfDictionary>>();
+            foreach (KeyValuePair<string, PdfDictionary> font in _FindReferencedFonts(document))
             {
                 checkTime();
-                PdfItem fonts = _Resolve(dictionary.Elements["/Font"]);
-                if (fonts == null || !visited.Add(fonts))
-                {
-                    continue;
-                }
-
-                if (fonts is PdfArray graphicsStateFont) // [font size]
-                {
-                    usedFonts.UnionWith(graphicsStateFont.Elements.Select(_Resolve));
-                }
-                else if (fonts is PdfDictionary fontResources)
-                {
-                    namedFonts.AddRange(fontResources.Elements.Select(font => new KeyValuePair<string, PdfItem>(font.Key, _Resolve(font.Value))));
-                }
+                fonts.Add(font);
             }
 
-            HashSet<string> usedNames = FindUsedNames(document, new HashSet<string>(namedFonts.Select(font => font.Key), StringComparer.Ordinal), _FindStreamsWithoutText(document, checkTime), checkTime);
+            HashSet<string> usedNames = FindUsedNames(document, new HashSet<string>(fonts.Select(font => font.Key).Where(name => name != null), StringComparer.Ordinal), _FindStreamsWithoutText(document, checkTime), checkTime);
             // names with escapes or non-ASCII characters may be decoded differently here and in the content
-            usedFonts.UnionWith(namedFonts.Where(font => usedNames.Contains(font.Key) || font.Key.Any(c => c > 126 || c == '#')).Select(font => font.Value));
-
-            var result = new HashSet<PdfDictionary>(usedFonts.OfType<PdfDictionary>());
-            foreach (PdfDictionary font in result.ToList())
-            {
-                checkTime();
-                PdfItem descendants = _Resolve(font.Elements["/DescendantFonts"]);
-                if (descendants is PdfArray array && visited.Add(array))
-                {
-                    result.UnionWith(array.Elements.Select(_Resolve).OfType<PdfDictionary>());
-                }
-                else if (descendants is PdfDictionary descendant) // invalid, but viewers and validators accept it
-                {
-                    result.Add(descendant);
-                }
-            }
-            return result;
+            var usedFonts = new HashSet<PdfDictionary>(fonts
+                .Where(font => font.Key == null || usedNames.Contains(font.Key) || font.Key.Any(c => c > 126 || c == '#'))
+                .Select(font => font.Value));
+            _AddDescendantFonts(usedFonts, checkTime);
+            return usedFonts;
         } // !_FindUsedFonts()
 
 
@@ -439,11 +439,52 @@ namespace ZUGFeRD.PDF
 
         /// <summary>
         /// Finds all font dictionaries, wherever they are used: pages, form XObjects, patterns, annotations.
+        /// Viewers do not need the /Type entry, so everything that is referenced as a font counts, too.
         /// </summary>
         private static IEnumerable<PdfDictionary> _FindFonts(PdfDocument document)
         {
-            return _FindDictionaries(document).Where(dictionary => dictionary.Elements.GetName("/Type") == "/Font");
+            var referencedFonts = new HashSet<PdfDictionary>(_FindReferencedFonts(document).Select(font => font.Value));
+            _AddDescendantFonts(referencedFonts, () => { });
+            return _FindDictionaries(document).Where(dictionary => referencedFonts.Contains(dictionary) || dictionary.Elements.GetName("/Type") == "/Font");
         } // !_FindFonts()
+
+
+        /// <summary>
+        /// Finds the fonts in resource dictionaries with their names, and the fonts of graphics states with null as name.
+        /// </summary>
+        private static IEnumerable<KeyValuePair<string, PdfDictionary>> _FindReferencedFonts(PdfDocument document)
+        {
+            var visited = new HashSet<PdfItem>(); // the PDF may share one object many times
+            foreach (PdfDictionary dictionary in _FindDictionaries(document))
+            {
+                PdfItem fonts = _Resolve(dictionary.Elements["/Font"]);
+                if (fonts == null || !visited.Add(fonts))
+                {
+                    continue;
+                }
+
+                if (fonts is PdfArray graphicsStateFont) // [font size]; a page destination named "Font" has a name instead of the size
+                {
+                    if (graphicsStateFont.Elements.Count < 2 || !(graphicsStateFont.Elements[1] is PdfName))
+                    {
+                        foreach (PdfDictionary font in graphicsStateFont.Elements.Select(_Resolve).OfType<PdfDictionary>())
+                        {
+                            yield return new KeyValuePair<string, PdfDictionary>(null, font);
+                        }
+                    }
+                }
+                else if (fonts is PdfDictionary fontResources)
+                {
+                    foreach (var entry in fontResources.Elements)
+                    {
+                        if (_Resolve(entry.Value) is PdfDictionary font)
+                        {
+                            yield return new KeyValuePair<string, PdfDictionary>(entry.Key, font);
+                        }
+                    }
+                }
+            }
+        } // !_FindReferencedFonts()
 
 
         private static IEnumerable<PdfDictionary> _FindDictionaries(PdfDocument document)
