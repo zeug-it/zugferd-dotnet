@@ -28,7 +28,7 @@ namespace ZUGFeRD.PDF
     /// and cross-reference stream completely into memory while opening a document and offers no limit for that,
     /// so a tiny PDF could otherwise allocate gigabytes (decompression bomb).
     /// </summary>
-    internal static class PdfInputGuard
+    internal static partial class PdfInputGuard
     {
         // PDFsharp decodes nested FlateDecode filters as well; real PDFs never nest deeper
         private const int MaxFlateLayers = 4;

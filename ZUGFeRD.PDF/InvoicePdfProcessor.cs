@@ -58,6 +58,7 @@ namespace ZUGFeRD.PDF
         /// LoadFromPdf methods check this limit on the raw bytes first and throw an <see cref="InvalidDataException"/>
         /// when it is exceeded; they also reject encrypted PDFs and LZWDecode, ASCIIHexDecode and
         /// ASCII85Decode filters with a <see cref="NotSupportedException"/>, because those streams cannot be checked.
+        /// The SaveToPdf methods apply this limit only to object streams.
         /// Peak memory while loading can still be a few times this value, so run untrusted PDFs in a
         /// memory-limited process if that matters.
         /// </summary>
