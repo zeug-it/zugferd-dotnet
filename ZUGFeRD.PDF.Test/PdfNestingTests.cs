@@ -225,6 +225,23 @@ public class PdfNestingTests
 
 
     [TestMethod]
+    public void RepeatedOffsetsInObjectStreamsCountEveryTime()
+    {
+        // PDFsharp parses the object again for every object number
+        string ObjectStream(int count)
+        {
+            string header = string.Concat(Enumerable.Range(100, count).Select(id => $"{id} 0 "));
+            return $"4 0 obj <</N {count}/First {header.Length}>> stream\n{header}[{string.Concat(Enumerable.Repeat("0 ", 5_000))}]\nendstream {XRefStream}";
+        }
+
+        _Check(ObjectStream(2));
+        var error = Assert.ThrowsExactly<InvalidDataException>(() => _Check(ObjectStream(1_000)));
+
+        StringAssert.Contains(error.Message, "too many overlapping objects");
+    }
+
+
+    [TestMethod]
     public void TheDecodedSizeOfObjectStreamsIsLimited()
     {
         long limit = InvoicePdfProcessor.MaxDecodedPdfSize;

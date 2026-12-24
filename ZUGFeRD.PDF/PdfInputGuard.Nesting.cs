@@ -133,7 +133,7 @@ namespace ZUGFeRD.PDF
                 throw new NotSupportedException("PDFs with indirect or invalid values in object streams are not supported.");
             }
 
-            var offsets = new HashSet<long>();
+            var offsets = new List<long>(); // with repetitions, because PDFsharp parses the object again for every object number
             header = new Lexer(data, dataStart);
             for (int i = 0; i < count; i++)
             {
