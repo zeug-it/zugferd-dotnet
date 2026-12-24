@@ -58,7 +58,6 @@ namespace ZUGFeRD.PDF
         private static InvoiceDescriptor _Load(Stream pdfStream)
         {
             byte[] pdf = PdfInputGuard.ReadChecked(pdfStream);
-            PdfInputGuard.CheckNesting(pdf);
             using (var pdfDocument = PdfReader.Open(new MemoryStream(pdf, writable: false), PdfDocumentOpenMode.Import))
             {                
                 return _LoadXml(pdfDocument);
