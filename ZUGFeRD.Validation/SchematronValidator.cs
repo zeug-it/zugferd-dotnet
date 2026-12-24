@@ -41,6 +41,9 @@ public static class SchematronValidator
     private static readonly XNamespace Rsm = "urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100";
     private static readonly XNamespace Svrl = "http://purl.oclc.org/dsdl/svrl";
     private static readonly ConcurrentDictionary<(ZUGFeRDVersion, Profile), Lazy<CompiledRules>> Cache = new();
+    // SaxonCS 13.1 interns namespace URIs process-wide without a lock but compares them by reference: compiling
+    // two rule sets at once can leave one with a stale instance that never matches any element of an invoice.
+    private static readonly Lock CompileLock = new();
     private static readonly (Profile Profile, string Name, string Guideline)[] Profiles =
     [
         (Profile.Minimum, "MINIMUM", "urn:factur-x.eu:1p0:minimum"),
@@ -114,6 +117,7 @@ public static class SchematronValidator
 
     private static CompiledRules Compile(string prefix, string name)
     {
+        using var serialized = CompileLock.EnterScope();
         var processor = new Processor();
         var baseUri = new Uri("https://schematron.invalid/" + name + "/");
         var codedb = "FACTUR-X_" + name + "_codedb.xml";
