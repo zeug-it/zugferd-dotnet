@@ -4035,7 +4035,7 @@ namespace ZUGFeRD.Test
             Assert.HasCount(1, paymentTerms);
             var paymentTerm = paymentTerms[0];
             Assert.IsNull(paymentTerm.PaymentTermsType);
-            Assert.AreEqual("Zahlbar innerhalb 30 Tagen netto bis 04.04.2018\n3% Skonto innerhalb 10 Tagen bis 15.03.2018", paymentTerm.Description);
+            Assert.AreEqual("Zahlbar innerhalb 30 Tagen netto bis 04.04.2018\n3% Skonto innerhalb 10 Tagen bis 15.03.2018\nSkonto: 10 Tage, 3.00 Prozent", paymentTerm.Description);
             Assert.AreEqual(timestamp.AddDays(14), paymentTerm.DueDate);
             Assert.IsNull(paymentTerm.Percentage);
         } // !TestPaymentTermsMultiCardinalityWithBasic()

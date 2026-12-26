@@ -883,12 +883,12 @@ namespace ZUGFeRD
                         _Writer.WriteStartElement("ram", "SpecifiedTradePaymentTerms");
                         var sbPaymentNotes = new StringBuilder();
                         DateTime? dueDate = null;
-                        // Discount and penalty terms only exist in the 2.0 Extended XSD; here they are kept as description text.
+                        // Discount and penalty terms only exist in the 2.0 Extended XSD; here they are written as description text.
                         foreach (PaymentTerms paymentTerms in this._Descriptor.GetTradePaymentTerms())
                         {
-                            if (!String.IsNullOrWhiteSpace(paymentTerms.Description))
+                            foreach (string text in new[] { paymentTerms.Description, _formatPaymentTermsText(paymentTerms) }.Where(t => !String.IsNullOrWhiteSpace(t)))
                             {
-                                sbPaymentNotes.Append(paymentTerms.Description).Append('\n');
+                                sbPaymentNotes.Append(text).Append('\n');
                             }
                             dueDate = dueDate ?? paymentTerms.DueDate;
                         }

@@ -253,7 +253,7 @@ namespace ZUGFeRD
 
         /// <summary>
         /// Formats discount or penalty terms as XRechnung line for BT-20, e.g. #SKONTO#TAGE=14#PROZENT=2.00#BASISBETRAG=252.94#.
-        /// BR-DE-18 allows only SKONTO in #...# lines, so penalty terms are free text: Verzug: 30 Tage, 5.00 Prozent, Basisbetrag 252.94
+        /// BR-DE-18 allows only SKONTO in #...# lines, so penalty terms are free text, see <see cref="_formatPaymentTermsText"/>.
         /// </summary>
         /// <returns>null if type, days or percentage are missing</returns>
         protected string _formatXRechnungPaymentTerms(PaymentTerms paymentTerms)
@@ -265,13 +265,36 @@ namespace ZUGFeRD
 
             if (paymentTerms.PaymentTermsType == PaymentTermsType.Verzug)
             {
-                string penaltyBaseAmount = paymentTerms.BaseAmount.HasValue ? $", Basisbetrag {_formatDecimal(paymentTerms.BaseAmount)}" : String.Empty;
-                return $"Verzug: {paymentTerms.DueDays} Tage, {_formatDecimal(paymentTerms.Percentage)} Prozent{penaltyBaseAmount}";
+                return _formatPaymentTermsText(paymentTerms);
             }
 
             string baseAmount = paymentTerms.BaseAmount.HasValue ? $"#BASISBETRAG={_formatDecimal(paymentTerms.BaseAmount)}" : String.Empty;
             return $"#SKONTO#TAGE={paymentTerms.DueDays}#PROZENT={_formatDecimal(paymentTerms.Percentage)}{baseAmount}#";
         } // !_formatXRechnungPaymentTerms()
+
+
+        /// <summary>
+        /// Formats discount or penalty terms as free text for BT-20, e.g. Skonto: 14 Tage, 2.00 Prozent, Basisbetrag 252.94
+        /// Used where the profile or syntax has no structured elements for them. Missing values are left out.
+        /// </summary>
+        /// <returns>null if the type or all values are missing</returns>
+        protected string _formatPaymentTermsText(PaymentTerms paymentTerms)
+        {
+            string[] values = new[]
+            {
+                paymentTerms.DueDays.HasValue ? $"{paymentTerms.DueDays} Tage" : null,
+                paymentTerms.Percentage.HasValue ? $"{_formatAdaptiveDecimal(paymentTerms.Percentage)} Prozent" : null,
+                paymentTerms.BaseAmount.HasValue ? $"Basisbetrag {_formatDecimal(paymentTerms.BaseAmount)}" : null
+            }.Where(value => value != null).ToArray();
+
+            if (!paymentTerms.PaymentTermsType.HasValue || (values.Length == 0))
+            {
+                return null;
+            }
+
+            string label = paymentTerms.PaymentTermsType == PaymentTermsType.Verzug ? "Verzug" : "Skonto";
+            return $"{label}: {String.Join(", ", values)}";
+        } // !_formatPaymentTermsText()
 
 
         /// <summary>

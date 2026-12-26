@@ -2187,6 +2187,83 @@ namespace ZUGFeRD.Test
         } // !TestPaymentTermsDueDaysRoundTrip()
 
 
+        /// <summary>
+        /// Profiles without structured discount and penalty elements get the values as free text in BT-20 (#254).
+        /// </summary>
+        [TestMethod]
+        [DataRow(ZUGFeRDVersion.Version20, Profile.Basic)]
+        [DataRow(ZUGFeRDVersion.Version20, Profile.Comfort)]
+        [DataRow(ZUGFeRDVersion.Version23, Profile.BasicWL)]
+        [DataRow(ZUGFeRDVersion.Version23, Profile.Basic)]
+        [DataRow(ZUGFeRDVersion.Version23, Profile.Comfort)]
+        [DataRow(ZUGFeRDVersion.Version252, Profile.Comfort)]
+        [DataRow(ZUGFeRDVersion.Version26, Profile.Comfort)]
+        public void TestStructuredPaymentTermsAreFreeTextWithoutStructuredElements(ZUGFeRDVersion version, Profile profile)
+        {
+            InvoiceDescriptor desc = _createInvoiceWithStructuredPaymentTerms();
+
+            const string expected = ">Zahlbar sofort\nSkonto: 14 Tage, 2.1250 Prozent, Basisbetrag 252.94\nVerzug: 5.00 Prozent</ram:Description>";
+            string xml = _saveToString(desc, version, profile);
+
+            StringAssert.Contains(xml, expected);
+            Assert.IsFalse(xml.Contains("#SKONTO#", StringComparison.Ordinal), xml);
+            Assert.IsFalse(xml.Contains("ApplicableTradePayment", StringComparison.Ordinal), xml);
+
+            // a second save must not repeat the lines
+            using MemoryStream stream = new(Encoding.UTF8.GetBytes(xml));
+            StringAssert.Contains(_saveToString(InvoiceDescriptor.Load(stream), version, profile), expected);
+        } // !TestStructuredPaymentTermsAreFreeTextWithoutStructuredElements()
+
+
+        /// <summary>
+        /// No free text where structured elements exist (Extended) or where the profile has no BT-20 (2.0 BasicWL, Minimum).
+        /// </summary>
+        [TestMethod]
+        [DataRow(ZUGFeRDVersion.Version20, Profile.Minimum)]
+        [DataRow(ZUGFeRDVersion.Version20, Profile.BasicWL)]
+        [DataRow(ZUGFeRDVersion.Version20, Profile.Extended)]
+        [DataRow(ZUGFeRDVersion.Version23, Profile.Minimum)]
+        [DataRow(ZUGFeRDVersion.Version23, Profile.Extended)]
+        public void TestStructuredPaymentTermsAreNotRepeatedAsText(ZUGFeRDVersion version, Profile profile)
+        {
+            string xml = _saveToString(_createInvoiceWithStructuredPaymentTerms(), version, profile);
+
+            Assert.IsFalse(xml.Contains("Skonto:", StringComparison.Ordinal), xml);
+            Assert.AreEqual(profile == Profile.Extended, xml.Contains("ApplicableTradePaymentDiscountTerms", StringComparison.Ordinal));
+        } // !TestStructuredPaymentTermsAreNotRepeatedAsText()
+
+
+        /// <summary>
+        /// The example of #254: the reader moves #SKONTO# lines into the structured properties.
+        /// </summary>
+        [TestMethod]
+        [DataRow(ZUGFeRDFormats.CII)]
+        [DataRow(ZUGFeRDFormats.UBL)]
+        public void TestXRechnungDiscountSurvivesSavingAsComfort(ZUGFeRDFormats format)
+        {
+            InvoiceDescriptor desc = this._InvoiceProvider.CreateInvoice();
+            desc.PaymentTerms.Clear();
+            desc.AddTradePaymentTerms("#SKONTO#TAGE=14#PROZENT=2.00#");
+            using MemoryStream source = new(Encoding.UTF8.GetBytes(_saveToString(desc, ZUGFeRDVersion.Version23, Profile.XRechnung)));
+            using MemoryStream target = new();
+
+            InvoiceDescriptor.Load(source).Save(target, ZUGFeRDVersion.Version23, Profile.Comfort, format);
+
+            string xml = Encoding.UTF8.GetString(target.ToArray());
+            StringAssert.Contains(xml, ">Skonto: 14 Tage, 2.00 Prozent</");
+        } // !TestXRechnungDiscountSurvivesSavingAsComfort()
+
+
+        private InvoiceDescriptor _createInvoiceWithStructuredPaymentTerms()
+        {
+            InvoiceDescriptor desc = this._InvoiceProvider.CreateInvoice();
+            desc.PaymentTerms.Clear();
+            desc.AddTradePaymentTerms("Zahlbar sofort", null, PaymentTermsType.Skonto, 14, 2.125m, 252.94m);
+            desc.AddTradePaymentTerms(null, null, PaymentTermsType.Verzug, null, 5m);
+            return desc;
+        } // !_createInvoiceWithStructuredPaymentTerms()
+
+
         [TestMethod]
         public void TestPlainPaymentTermsNextToSkontoTermsAreKept()
         {

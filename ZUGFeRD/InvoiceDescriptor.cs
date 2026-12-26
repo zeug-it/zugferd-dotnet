@@ -1375,6 +1375,10 @@ namespace ZUGFeRD
         /// Adds payment terms to the invoice
         ///
         /// BT-20
+        ///
+        /// Type, days, percentage and base amount are written as structured elements in CII Extended and as #SKONTO# line
+        /// (penalty terms: free text) in XRechnung. Other CII 2.x profiles and UBL Comfort add them to BT-20 as free text, e.g.
+        /// "Skonto: 14 Tage, 2.00 Prozent". ZUGFeRD 2.0 BasicWL has no BT-20 and Minimum has no payment terms: not written there.
         /// </summary>
         /// <param name="description">Description of payment terms</param>
         /// <param name="dueDate">Due date for payment</param>

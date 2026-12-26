@@ -1213,12 +1213,13 @@ namespace ZUGFeRD
                     break;
                 default:
                     // SpecifiedTradePaymentTerms is 0..1 here: descriptions are joined line by line, the first due date wins.
+                    // Discount and penalty terms only exist in the Extended XSD; here they are written as description text.
                     IList<PaymentTerms> tradePaymentTerms = this._Descriptor.GetTradePaymentTerms();
                     if (tradePaymentTerms.Count > 0)
                     {
                         DateTime? dueDate = tradePaymentTerms.FirstOrDefault(t => t.DueDate.HasValue)?.DueDate;
                         _Writer.WriteStartElement("ram", "SpecifiedTradePaymentTerms");
-                        _Writer.WriteOptionalElementString("ram", "Description", String.Join("\n", tradePaymentTerms.Select(t => t.Description).Where(d => !String.IsNullOrWhiteSpace(d))), ALL_PROFILES ^ Profile.Minimum);
+                        _Writer.WriteOptionalElementString("ram", "Description", String.Join("\n", tradePaymentTerms.SelectMany(t => new[] { t.Description, _formatPaymentTermsText(t) }).Where(d => !String.IsNullOrWhiteSpace(d))), ALL_PROFILES ^ Profile.Minimum);
                         if (dueDate.HasValue)
                         {
                             _Writer.WriteStartElement("ram", "DueDateDateTime", ALL_PROFILES ^ Profile.Minimum);
