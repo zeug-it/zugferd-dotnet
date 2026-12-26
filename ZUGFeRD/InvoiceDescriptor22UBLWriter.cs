@@ -517,25 +517,17 @@ namespace ZUGFeRD
             }
 
             // PaymentTerms (optional)
-            if (this._Descriptor.GetTradePaymentTerms().Where(x => !string.IsNullOrEmpty(x.Description)).ToList().Count > 0)
+            // BR-DE-18: Skonto lines (#...#) carry no surrounding whitespace and each one ends with a line break; free text stays as written.
+            List<string> noteLines = this._Descriptor.GetTradePaymentTerms()
+                .Where(x => !string.IsNullOrWhiteSpace(x.Description))
+                .SelectMany(x => x.Description.Trim().Split('\n'))
+                .Select(line => line.TrimStart().StartsWith("#", StringComparison.Ordinal) ? line.Trim() : line)
+                .ToList();
+            if (noteLines.Count > 0)
             {
+                string noteEnd = noteLines.Last().StartsWith("#", StringComparison.Ordinal) ? "\n" : "";
                 _Writer.WriteStartElement("cac", "PaymentTerms");
-
-                if (this._Descriptor.GetTradePaymentTerms().Any(x => !string.IsNullOrWhiteSpace(x.Description)))
-                {
-                    _Writer.WriteStartElement("cbc", "Note");
-
-                    foreach (PaymentTerms paymentTerms in this._Descriptor.GetTradePaymentTerms().Where(x => !string.IsNullOrEmpty(x.Description)))
-                    {
-                        _Writer.WriteRawString("\n");
-                        _Writer.WriteRawIndention();
-                        _Writer.WriteValue(paymentTerms.Description);
-                    }
-
-                    _Writer.WriteRawString("\n");
-                    _Writer.WriteEndElement(); // !Note()
-                }
-
+                _Writer.WriteElementString("cbc", "Note", string.Join("\n", noteLines) + noteEnd); // BT-20
                 _Writer.WriteEndElement(); // !PaymentTerms
             }
 
