@@ -252,6 +252,22 @@ namespace ZUGFeRD
 
 
         /// <summary>
+        /// Formats discount or penalty terms as XRechnung line for BT-20, e.g. #SKONTO#TAGE=14#PROZENT=2.00#BASISBETRAG=252.94#.
+        /// </summary>
+        /// <returns>null if type, days or percentage are missing</returns>
+        protected string _formatXRechnungPaymentTerms(PaymentTerms paymentTerms)
+        {
+            if (!paymentTerms.PaymentTermsType.HasValue || !paymentTerms.DueDays.HasValue || !paymentTerms.Percentage.HasValue)
+            {
+                return null;
+            }
+
+            string baseAmount = paymentTerms.BaseAmount.HasValue ? $"#BASISBETRAG={_formatDecimal(paymentTerms.BaseAmount)}" : String.Empty;
+            return $"#{paymentTerms.PaymentTermsType.Value.EnumToString().ToUpper()}#TAGE={paymentTerms.DueDays}#PROZENT={_formatDecimal(paymentTerms.Percentage)}{baseAmount}#";
+        } // !_formatXRechnungPaymentTerms()
+
+
+        /// <summary>
         /// Writes an element with the value formatted by <see cref="_formatAdaptiveDecimal"/>, with forceCurrency in the
         /// currency of the invoice. Does nothing when value is null.
         /// </summary>

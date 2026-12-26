@@ -821,18 +821,7 @@ namespace ZUGFeRD
                         DateTime? dueDate = null;
                         foreach (PaymentTerms paymentTerms in this._Descriptor.GetTradePaymentTerms())
                         {
-                            if (paymentTerms.PaymentTermsType.HasValue && paymentTerms.DueDays.HasValue && paymentTerms.Percentage.HasValue)
-                            {
-                                sbPaymentNotes.Append($"#{((PaymentTermsType)paymentTerms.PaymentTermsType).EnumToString<PaymentTermsType>().ToUpper()}");
-                                sbPaymentNotes.Append($"#TAGE={paymentTerms.DueDays}");
-                                sbPaymentNotes.Append($"#PROZENT={_formatDecimal(paymentTerms.Percentage)}");
-                                sbPaymentNotes.Append(paymentTerms.BaseAmount.HasValue ? $"#BASISBETRAG={_formatDecimal(paymentTerms.BaseAmount)}" : String.Empty);
-                                sbPaymentNotes.Append("#\n");
-                            }
-                            else
-                            {
-                                sbPaymentNotes.Append(paymentTerms.Description).Append('\n');
-                            }
+                            sbPaymentNotes.Append(_formatXRechnungPaymentTerms(paymentTerms) ?? paymentTerms.Description).Append('\n');
                             dueDate = dueDate ?? paymentTerms.DueDate;
                         }
                         _Writer.WriteOptionalElementString("ram", "Description", sbPaymentNotes.ToString());
