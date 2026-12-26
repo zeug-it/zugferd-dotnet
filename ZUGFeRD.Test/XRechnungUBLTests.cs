@@ -1541,10 +1541,11 @@ namespace ZUGFeRD.Test
 
         /// <summary>
         /// For XRechnung discount terms are written as #SKONTO# lines and penalty terms as free text, like in CII.
+        /// Comfort gets free text for both, also with incomplete values.
         /// </summary>
         [TestMethod]
         [DataRow(Profile.XRechnung, "30 days net\n2 % discount\n#SKONTO#TAGE=14#PROZENT=2.00#BASISBETRAG=252.94#\n#SKONTO#TAGE=21#PROZENT=1.00#\nVerzug: 30 Tage, 5.00 Prozent\nincomplete\n#SKONTO#TAGE=7#PROZENT=3.00#\n")]
-        [DataRow(Profile.Comfort, "30 days net\n2 % discount\nincomplete\n#SKONTO#TAGE=7#PROZENT=3.00#\n")]
+        [DataRow(Profile.Comfort, "30 days net\n2 % discount\nSkonto: 14 Tage, 2.00 Prozent, Basisbetrag 252.94\nSkonto: 21 Tage, 1.00 Prozent\nVerzug: 30 Tage, 5.00 Prozent\nincomplete\nSkonto: 10 Tage\n#SKONTO#TAGE=7#PROZENT=3.00#\n")]
         public void TestStructuredPaymentTermsNoteContent(Profile profile, string expectedNote)
         {
             InvoiceDescriptor desc = _InvoiceProvider.CreateInvoice();

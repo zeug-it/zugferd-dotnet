@@ -77,6 +77,25 @@ public class SchematronTests
     }
 
     [TestMethod]
+    [DataRow(ZUGFeRDVersion.Version252, Profile.BasicWL)]
+    [DataRow(ZUGFeRDVersion.Version252, Profile.Basic)]
+    [DataRow(ZUGFeRDVersion.Version252, Profile.Comfort)]
+    [DataRow(ZUGFeRDVersion.Version26, Profile.Basic)]
+    [DataRow(ZUGFeRDVersion.Version26, Profile.Comfort)]
+    public void PaymentTermsAsFreeTextPassOfficialRules(ZUGFeRDVersion version, Profile profile)
+    {
+        InvoiceDescriptor invoice = ContactWriterTests.CreateInvoice();
+        invoice.AddTradePaymentTerms(null, null, PaymentTermsType.Skonto, 14, 2m, 252.94m);
+        invoice.AddTradePaymentTerms(null, null, PaymentTermsType.Verzug, 30, 5m);
+        using var xml = new MemoryStream();
+        invoice.Save(xml, version, profile, ZUGFeRDFormats.CII);
+        StringAssert.Contains(System.Text.Encoding.UTF8.GetString(xml.ToArray()), "Skonto: 14 Tage, 2.00 Prozent, Basisbetrag 252.94\nVerzug: 30 Tage, 5.00 Prozent</ram:Description>");
+        xml.Position = 0;
+        var result = SchematronValidator.Validate(xml, version, profile);
+        Assert.IsTrue(result.IsValid, string.Join(";", result.Findings.Select(f => f.Id + ":" + f.Message)));
+    }
+
+    [TestMethod]
     [DataRow(ZUGFeRDVersion.Version252, true)]
     [DataRow(ZUGFeRDVersion.Version26, false)]
     public void VersionSelectsItsOwnRules(ZUGFeRDVersion version, bool fails)

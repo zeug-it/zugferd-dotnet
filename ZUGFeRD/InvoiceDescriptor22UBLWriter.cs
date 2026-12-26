@@ -518,9 +518,9 @@ namespace ZUGFeRD
 
             // PaymentTerms (optional)
             // BR-DE-18: Skonto lines (#...#) carry no surrounding whitespace and each one ends with a line break; free text stays as written.
-            // Structured discount and penalty terms are added as text for XRechnung only, like in CII.
+            // Structured discount and penalty terms are added as text, for XRechnung discounts as #SKONTO# lines.
             List<string> noteLines = this._Descriptor.GetTradePaymentTerms()
-                .SelectMany(x => new[] { x.Description, this._Descriptor.Profile == Profile.XRechnung ? _formatXRechnungPaymentTerms(x) : null })
+                .SelectMany(x => new[] { x.Description, this._Descriptor.Profile == Profile.XRechnung ? _formatXRechnungPaymentTerms(x) : _formatPaymentTermsText(x) })
                 .Where(text => !string.IsNullOrWhiteSpace(text))
                 .SelectMany(text => text.Trim().Split('\n'))
                 .Select(line => line.TrimStart().StartsWith("#", StringComparison.Ordinal) ? line.Trim() : line)
