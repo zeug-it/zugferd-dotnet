@@ -1539,10 +1539,90 @@ namespace ZUGFeRD.Test
         } // !TestIndentedPaymentTermsNoteRoundtrip()
 
 
-        private static string _SaveAndReadPaymentTermsNote(InvoiceDescriptor desc)
+        /// <summary>
+        /// For XRechnung discount terms are written as #SKONTO# lines and penalty terms as free text, like in CII.
+        /// </summary>
+        [TestMethod]
+        [DataRow(Profile.XRechnung, "30 days net\n2 % discount\n#SKONTO#TAGE=14#PROZENT=2.00#BASISBETRAG=252.94#\n#SKONTO#TAGE=21#PROZENT=1.00#\nVerzug: 30 Tage, 5.00 Prozent\nincomplete\n#SKONTO#TAGE=7#PROZENT=3.00#\n")]
+        [DataRow(Profile.Comfort, "30 days net\n2 % discount\nincomplete\n#SKONTO#TAGE=7#PROZENT=3.00#\n")]
+        public void TestStructuredPaymentTermsNoteContent(Profile profile, string expectedNote)
+        {
+            InvoiceDescriptor desc = _InvoiceProvider.CreateInvoice();
+            desc.ClearTradePaymentTerms();
+            desc.AddTradePaymentTerms("30 days net");
+            desc.AddTradePaymentTerms("2 % discount", null, PaymentTermsType.Skonto, 14, 2m, 252.94m);
+            desc.AddTradePaymentTerms(null, null, PaymentTermsType.Skonto, 21, 1m);
+            desc.AddTradePaymentTerms(null, null, PaymentTermsType.Verzug, 30, 5m);
+            desc.AddTradePaymentTerms("incomplete", null, PaymentTermsType.Skonto, 10);
+            desc.AddTradePaymentTerms("#SKONTO#TAGE=7#PROZENT=3.00#");
+
+            Assert.AreEqual(expectedNote, _SaveAndReadPaymentTermsNote(desc, profile));
+        } // !TestStructuredPaymentTermsNoteContent()
+
+
+        /// <summary>
+        /// BR-DE-18 accepts only SKONTO in #...# lines: penalty terms are written without '#', also when read from a #VERZUG# line.
+        /// </summary>
+        [TestMethod]
+        [DataRow(ZUGFeRDFormats.CII)]
+        [DataRow(ZUGFeRDFormats.UBL)]
+        public void TestPenaltyTermsAreWrittenAsFreeText(ZUGFeRDFormats format)
+        {
+            InvoiceDescriptor desc = _InvoiceProvider.CreateInvoice();
+            desc.ClearTradePaymentTerms();
+            desc.AddTradePaymentTerms("#SKONTO#TAGE=14#PROZENT=2.00#\n#VERZUG#TAGE=30#PROZENT=5.00#BASISBETRAG=252.94#");
+            InvoiceDescriptor loaded = _SaveAndLoad(desc, ZUGFeRDFormats.CII);
+            Assert.AreEqual(PaymentTermsType.Verzug, loaded.PaymentTerms[1].PaymentTermsType);
+
+            MemoryStream ms = new MemoryStream();
+            loaded.Save(ms, ZUGFeRDVersion.Version23, Profile.XRechnung, format);
+            string xml = Encoding.UTF8.GetString(ms.ToArray());
+            StringAssert.Contains(xml, "#SKONTO#TAGE=14#PROZENT=2.00#\nVerzug: 30 Tage, 5.00 Prozent, Basisbetrag 252.94");
+            Assert.IsFalse(xml.Contains("#VERZUG#", StringComparison.Ordinal), xml);
+        } // !TestPenaltyTermsAreWrittenAsFreeText()
+
+
+        /// <summary>
+        /// The CII reader parses the #...# lines into structured terms; saving as UBL must not lose them, and neither must UBL to CII.
+        /// </summary>
+        [TestMethod]
+        public void TestStructuredPaymentTermsCiiToUblAndBack()
+        {
+            InvoiceDescriptor desc = _InvoiceProvider.CreateInvoice();
+            desc.ClearTradePaymentTerms();
+            desc.AddTradePaymentTerms("Free text", null, PaymentTermsType.Skonto, 14, 2.25m, 100m);
+            desc.AddTradePaymentTerms(null, null, PaymentTermsType.Skonto, 28, 1m);
+
+            InvoiceDescriptor fromCii = _SaveAndLoad(desc, ZUGFeRDFormats.CII);
+            Assert.AreEqual(PaymentTermsType.Skonto, fromCii.PaymentTerms[0].PaymentTermsType);
+            Assert.AreEqual("Free text\n#SKONTO#TAGE=14#PROZENT=2.25#BASISBETRAG=100.00#\n#SKONTO#TAGE=28#PROZENT=1.00#\n", _SaveAndReadPaymentTermsNote(fromCii));
+
+            InvoiceDescriptor fromUbl = _SaveAndLoad(fromCii, ZUGFeRDFormats.UBL);
+            Assert.AreEqual(_SaveAndReadPaymentTermsNote(fromCii), _SaveAndReadPaymentTermsNote(fromUbl)); // no duplicated lines
+
+            InvoiceDescriptor back = _SaveAndLoad(fromUbl, ZUGFeRDFormats.CII);
+            Assert.HasCount(2, back.PaymentTerms);
+            Assert.AreEqual("Free text", back.PaymentTerms[0].Description);
+            Assert.AreEqual(14, back.PaymentTerms[0].DueDays);
+            Assert.AreEqual(2.25m, back.PaymentTerms[0].Percentage);
+            Assert.AreEqual(100m, back.PaymentTerms[0].BaseAmount);
+            Assert.AreEqual(28, back.PaymentTerms[1].DueDays);
+        } // !TestStructuredPaymentTermsCiiToUblAndBack()
+
+
+        private static InvoiceDescriptor _SaveAndLoad(InvoiceDescriptor desc, ZUGFeRDFormats format)
         {
             MemoryStream ms = new MemoryStream();
-            desc.Save(ms, ZUGFeRDVersion.Version23, Profile.XRechnung, ZUGFeRDFormats.UBL);
+            desc.Save(ms, ZUGFeRDVersion.Version23, Profile.XRechnung, format);
+            ms.Position = 0;
+            return InvoiceDescriptor.Load(ms);
+        } // !_SaveAndLoad()
+
+
+        private static string _SaveAndReadPaymentTermsNote(InvoiceDescriptor desc, Profile profile = Profile.XRechnung)
+        {
+            MemoryStream ms = new MemoryStream();
+            desc.Save(ms, ZUGFeRDVersion.Version23, profile, ZUGFeRDFormats.UBL);
             ms.Position = 0;
 
             XmlDocument doc = new XmlDocument() { PreserveWhitespace = true };
