@@ -1489,149 +1489,66 @@ namespace ZUGFeRD.Test
 
 
         /// <summary>
-        /// We expect this format:
-        ///   <cac:PaymentTerms>
-        ///     <cbc:Note>
-        ///       #SKONTO#TAGE#14#PROZENT=0.00#BASISBETRAG=123.45#
-        ///     </cbc:Note>
-        ///   </cac:PaymentTerms>
+        /// BR-DE-18: no whitespace around the Skonto lines, a line break after each of them. Free text stays as written.
         /// </summary>
         [TestMethod]
-        public void TestSingleSkontoForCorrectIndention()
+        [DataRow("#SKONTO#TAGE=14#PROZENT=0.00#BASISBETRAG=123.45#\n", "#SKONTO#TAGE=14#PROZENT=0.00#BASISBETRAG=123.45#")]
+        [DataRow("#SKONTO#TAGE=14#PROZENT=5.00#\n#SKONTO#TAGE=21#PROZENT=1.00#\n", "#SKONTO#TAGE=14#PROZENT=5.00#", "#SKONTO#TAGE=21#PROZENT=1.00#")]
+        [DataRow("#SKONTO#TAGE=14#PROZENT=5.00#\n#SKONTO#TAGE=21#PROZENT=1.00#\n", "\r\n  #SKONTO#TAGE=14#PROZENT=5.00# \r\n\t#SKONTO#TAGE=21#PROZENT=1.00#\r\n")]
+        [DataRow("Free text\n#SKONTO#TAGE=14#PROZENT=5.00#\n", "Free text", "#SKONTO#TAGE=14#PROZENT=5.00#")]
+        [DataRow("Free text\n#SKONTO#TAGE=14#PROZENT=5.00#\n", "Free text\n  #SKONTO#TAGE=14#PROZENT=5.00#")]
+        [DataRow("#SKONTO#TAGE=14#PROZENT=5.00#\nFree text", "#SKONTO#TAGE=14#PROZENT=5.00#", "Free text")]
+        [DataRow("Terms:\n\n  - 30 days, invoice #3\n  - net", "Terms:\n\n  - 30 days, invoice #3\n  - net")]
+        public void TestPaymentTermsNoteContent(string expectedNote, params string[] descriptions)
         {
-            var desc = _InvoiceProvider.CreateInvoice();
-
+            InvoiceDescriptor desc = _InvoiceProvider.CreateInvoice();
             desc.ClearTradePaymentTerms();
-            desc.AddTradePaymentTerms("#SKONTO#TAGE#14#PROZENT=0.00#BASISBETRAG=123.45#");
-
-            MemoryStream ms = new MemoryStream();
-            desc.Save(ms, ZUGFeRDVersion.Version23, Profile.XRechnung, ZUGFeRDFormats.UBL);
-
-            var lines = new StreamReader(ms).ReadToEnd().Split(new[] { "\n" }, StringSplitOptions.None).ToList();
-
-            bool insidePaymentTerms = false;
-            bool insideCbcNote = false;
-            int noteIndentation = -1;
-
-            foreach (var line in lines)
+            foreach (string description in descriptions)
             {
-                // Trim the line to remove leading/trailing whitespace
-                var trimmedLine = line.Trim();
-
-                if (trimmedLine.StartsWith("<cac:PaymentTerms>", StringComparison.OrdinalIgnoreCase))
-                {
-                    insidePaymentTerms = true;
-                    continue;
-                }
-                else if (!insidePaymentTerms)
-                {
-                    continue;
-                }
-
-                // Check if we found the opening <cbc:Note>
-                if (!insideCbcNote && trimmedLine.StartsWith("<cbc:Note>", StringComparison.OrdinalIgnoreCase))
-                {
-                    insideCbcNote = true;
-                    noteIndentation = line.TakeWhile(char.IsWhiteSpace).Count();
-                    Assert.IsGreaterThanOrEqualTo(0, noteIndentation, "Indentation for <cbc:Note> should be non-negative.");
-                    continue;
-                }
-
-                // Check if we found the closing </cbc:Note>
-                if (insideCbcNote && trimmedLine.StartsWith("</cbc:Note>", StringComparison.OrdinalIgnoreCase))
-                {
-                    int endNoteIndentation = line.TakeWhile(char.IsWhiteSpace).Count();
-                    Assert.AreEqual(noteIndentation, endNoteIndentation); // Ensure closing tag matches indentation
-                    insideCbcNote = false;
-                    break;
-                }
-
-                // After finding <cbc:Note>, check for indentation of the next line
-                if (insideCbcNote)
-                {
-                    int indention = line.TakeWhile(char.IsWhiteSpace).Count();
-                    Assert.AreEqual(noteIndentation + 2, indention); // Ensure next line is indented one more
-                    continue;
-                }
+                desc.AddTradePaymentTerms(description);
             }
 
-            // Assert that we entered and exited the <cbc:Note> block
-            Assert.IsFalse(insideCbcNote, "We should have exited the <cbc:Note> block.");
-        } // !TestSingleSkontoForCorrectIndention()
+            Assert.AreEqual(expectedNote, _SaveAndReadPaymentTermsNote(desc));
+        } // !TestPaymentTermsNoteContent()
 
 
         /// <summary>
-        /// We expect this format:
-        ///   <cac:PaymentTerms>
-        ///     <cbc:Note>
-        ///       #SKONTO#TAGE#14#PROZENT=5.00#BASISBETRAG=123.45#
-        ///       #SKONTO#TAGE#21#PROZENT=1.00#BASISBETRAG=123.45#
-        ///     </cbc:Note>
-        ///   </cac:PaymentTerms>
+        /// Files written by older versions contain the XML indentation inside the note.
         /// </summary>
         [TestMethod]
-        public void TestMultiSkontoForCorrectIndention()
+        public void TestIndentedPaymentTermsNoteRoundtrip()
         {
-            var desc = _InvoiceProvider.CreateInvoice();
+            const string expectedNote = "Free text\n#SKONTO#TAGE=14#PROZENT=5.00#\n#SKONTO#TAGE=21#PROZENT=1.00#\n";
 
+            InvoiceDescriptor desc = _InvoiceProvider.CreateInvoice();
             desc.ClearTradePaymentTerms();
-            desc.AddTradePaymentTerms("#SKONTO#TAGE#14#PROZENT=5.00#BASISBETRAG=123.45#");
-            desc.AddTradePaymentTerms("#SKONTO#TAGE#21#PROZENT=1.00#BASISBETRAG=123.45#");
-
+            desc.AddTradePaymentTerms("PLACEHOLDER");
             MemoryStream ms = new MemoryStream();
             desc.Save(ms, ZUGFeRDVersion.Version23, Profile.XRechnung, ZUGFeRDFormats.UBL);
+            string xml = Encoding.UTF8.GetString(ms.ToArray()).Replace("PLACEHOLDER",
+                "\n      Free text\n      #SKONTO#TAGE=14#PROZENT=5.00#\n      #SKONTO#TAGE=21#PROZENT=1.00#\n    ");
 
-            var lines = new StreamReader(ms).ReadToEnd().Split(new[] { "\n" }, StringSplitOptions.None).ToList();
+            InvoiceDescriptor loaded = InvoiceDescriptor.Load(new MemoryStream(Encoding.UTF8.GetBytes(xml)));
+            Assert.AreEqual(expectedNote, _SaveAndReadPaymentTermsNote(loaded));
 
-            bool insidePaymentTerms = false;
-            bool insideCbcNote = false;
-            int noteIndentation = -1;
+            // a second pass does not change the note any more
+            ms = new MemoryStream();
+            loaded.Save(ms, ZUGFeRDVersion.Version23, Profile.XRechnung, ZUGFeRDFormats.UBL);
+            ms.Position = 0;
+            Assert.AreEqual(expectedNote, _SaveAndReadPaymentTermsNote(InvoiceDescriptor.Load(ms)));
+        } // !TestIndentedPaymentTermsNoteRoundtrip()
 
-            foreach (var line in lines)
-            {
-                // Trim the line to remove leading/trailing whitespace
-                var trimmedLine = line.Trim();
 
-                if (trimmedLine.StartsWith("<cac:PaymentTerms>", StringComparison.OrdinalIgnoreCase))
-                {
-                    insidePaymentTerms = true;
-                    continue;
-                }
-                else if (!insidePaymentTerms)
-                {
-                    continue;
-                }
+        private static string _SaveAndReadPaymentTermsNote(InvoiceDescriptor desc)
+        {
+            MemoryStream ms = new MemoryStream();
+            desc.Save(ms, ZUGFeRDVersion.Version23, Profile.XRechnung, ZUGFeRDFormats.UBL);
+            ms.Position = 0;
 
-                // Check if we found the opening <cbc:Note>
-                if (!insideCbcNote && trimmedLine.StartsWith("<cbc:Note>", StringComparison.OrdinalIgnoreCase))
-                {
-                    insideCbcNote = true;
-                    noteIndentation = line.TakeWhile(char.IsWhiteSpace).Count();
-                    Assert.IsGreaterThanOrEqualTo(0, noteIndentation, "Indentation for <cbc:Note> should be non-negative.");
-                    continue;
-                }
-
-                // Check if we found the closing </cbc:Note>
-                if (insideCbcNote && trimmedLine.StartsWith("</cbc:Note>", StringComparison.OrdinalIgnoreCase))
-                {
-                    int endNoteIndentation = line.TakeWhile(char.IsWhiteSpace).Count();
-                    Assert.AreEqual(noteIndentation, endNoteIndentation); // Ensure closing tag matches indentation
-                    insideCbcNote = false;
-                    break;
-                }
-
-                // After finding <cbc:Note>, check for indentation of the next line
-                if (insideCbcNote)
-                {
-                    int indention = line.TakeWhile(char.IsWhiteSpace).Count();
-                    Assert.AreEqual(noteIndentation + 2, indention); // Ensure next line is indented one more
-                    continue;
-                }
-            }
-
-            // Assert that we entered and exited the <cbc:Note> block
-            Assert.IsFalse(insideCbcNote, "We should have exited the <cbc:Note> block.");
-        } // !TestMultiSkontoForCorrectIndention()
+            XmlDocument doc = new XmlDocument() { PreserveWhitespace = true };
+            doc.Load(ms);
+            return doc.SelectSingleNode("//*[local-name()='PaymentTerms']/*[local-name()='Note']").InnerText;
+        } // !_SaveAndReadPaymentTermsNote()
 
         [TestMethod]
         public void TestBuyerOrderReferenceLineId()
