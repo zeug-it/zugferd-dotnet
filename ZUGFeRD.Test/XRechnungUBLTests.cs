@@ -1540,10 +1540,10 @@ namespace ZUGFeRD.Test
 
 
         /// <summary>
-        /// UBL has no elements for discount and penalty terms in EN 16931; for XRechnung they are written as #...# lines like in CII.
+        /// For XRechnung discount terms are written as #SKONTO# lines and penalty terms as free text, like in CII.
         /// </summary>
         [TestMethod]
-        [DataRow(Profile.XRechnung, "30 days net\n2 % discount\n#SKONTO#TAGE=14#PROZENT=2.00#BASISBETRAG=252.94#\n#SKONTO#TAGE=21#PROZENT=1.00#\n#VERZUG#TAGE=30#PROZENT=5.00#\nincomplete\n#SKONTO#TAGE=7#PROZENT=3.00#\n")]
+        [DataRow(Profile.XRechnung, "30 days net\n2 % discount\n#SKONTO#TAGE=14#PROZENT=2.00#BASISBETRAG=252.94#\n#SKONTO#TAGE=21#PROZENT=1.00#\nVerzug: 30 Tage, 5.00 Prozent\nincomplete\n#SKONTO#TAGE=7#PROZENT=3.00#\n")]
         [DataRow(Profile.Comfort, "30 days net\n2 % discount\nincomplete\n#SKONTO#TAGE=7#PROZENT=3.00#\n")]
         public void TestStructuredPaymentTermsNoteContent(Profile profile, string expectedNote)
         {
@@ -1558,6 +1558,28 @@ namespace ZUGFeRD.Test
 
             Assert.AreEqual(expectedNote, _SaveAndReadPaymentTermsNote(desc, profile));
         } // !TestStructuredPaymentTermsNoteContent()
+
+
+        /// <summary>
+        /// BR-DE-18 accepts only SKONTO in #...# lines: penalty terms are written without '#', also when read from a #VERZUG# line.
+        /// </summary>
+        [TestMethod]
+        [DataRow(ZUGFeRDFormats.CII)]
+        [DataRow(ZUGFeRDFormats.UBL)]
+        public void TestPenaltyTermsAreWrittenAsFreeText(ZUGFeRDFormats format)
+        {
+            InvoiceDescriptor desc = _InvoiceProvider.CreateInvoice();
+            desc.ClearTradePaymentTerms();
+            desc.AddTradePaymentTerms("#SKONTO#TAGE=14#PROZENT=2.00#\n#VERZUG#TAGE=30#PROZENT=5.00#BASISBETRAG=252.94#");
+            InvoiceDescriptor loaded = _SaveAndLoad(desc, ZUGFeRDFormats.CII);
+            Assert.AreEqual(PaymentTermsType.Verzug, loaded.PaymentTerms[1].PaymentTermsType);
+
+            MemoryStream ms = new MemoryStream();
+            loaded.Save(ms, ZUGFeRDVersion.Version23, Profile.XRechnung, format);
+            string xml = Encoding.UTF8.GetString(ms.ToArray());
+            StringAssert.Contains(xml, "#SKONTO#TAGE=14#PROZENT=2.00#\nVerzug: 30 Tage, 5.00 Prozent, Basisbetrag 252.94");
+            Assert.IsFalse(xml.Contains("#VERZUG#", StringComparison.Ordinal), xml);
+        } // !TestPenaltyTermsAreWrittenAsFreeText()
 
 
         /// <summary>
